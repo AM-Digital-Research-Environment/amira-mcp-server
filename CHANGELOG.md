@@ -5,6 +5,18 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## 1.44.1 — 2026-12-08
+
+Security maintenance release; no changes to tools or data handling.
+
+- **Container image rebuilt** so it picks up Debian's OpenSSL 3.5.10 security
+  update (`libssl3t64`, `openssl-provider-legacy`: CVE-2026-107494,
+  CVE-2026-124709), which the scheduled image scan found in the published
+  1.44.0 image (#64).
+- **Lockfile advisories patched**: `cross-spawn` and `ws` (#62).
+- Dependency maintenance: dev-dependency updates (#63) and `zizmor-action`
+  0.9.2 in CI (#61).
+
 ## 1.44.0 — 2026-11-26
 
 ### Skills over MCP & Tool Search
