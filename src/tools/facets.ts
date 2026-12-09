@@ -24,7 +24,7 @@ import { APP_UI_META } from "./apps.js";
 import { researchFilterError, researchFilters, selectResearchItems } from "../researchItemQuery.js";
 import { keywordPredicate, placeAliases, RefTally, refKey, type TallyRow } from "../matching.js";
 import { fold } from "../text.js";
-import { queryErrorResult } from "./responses.js";
+import { queryErrorResult, type ReplyFor } from "./responses.js";
 import { timelineSchema } from "./outputSchemas.js";
 
 const LIMITS = {
@@ -376,7 +376,7 @@ export function registerFacetTools(server: Server, tools: ToolMap): void {
         offset: offsetParam,
       })),
     },
-    async (args) => {
+    async (args): ReplyFor<typeof timelineSchema> => {
       const store = callStore();
       const bucket = args.bucket ?? "year";
       const sort = args.sort ?? "chronological";

@@ -20,7 +20,7 @@ import { literalPhrase } from "../matching.js";
 import { config } from "../config.js";
 import { guidanceEnabled } from "../guidance.js";
 import { findRecord } from "../recordKinds.js";
-import { READ_ONLY, capLimit, capOffset, limitParam, offsetParam, queryErrorResult, textResult, errorResult, exposureRestrictedResult, pageOf, type Server } from "./_shared.js";
+import { READ_ONLY, capLimit, capOffset, limitParam, offsetParam, queryErrorResult, textResult, errorResult, exposureRestrictedResult, pageOf, type ReplyFor, type Server } from "./_shared.js";
 import { refreshSchema } from "./outputSchemas.js";
 import { personSuggestions } from "./people.js";
 import { pastEndHint, unresolvedQueryHint } from "./listHints.js";
@@ -57,15 +57,44 @@ const CURATOR_PASSAGES = " Curator mode: research_item: ids too, and private tex
 const PRIVATE_MATCHED_IN = { research_item: "restricted_fulltext", publication: "restricted_fulltext", chronicle: "restricted_text",
   podcast: "restricted_transcript", video: "restricted_transcript" } as const;
 
+// Output schemas, hoisted so each tool's callback can be typed against its
+// schema (ReplyFor, src/tools/responses.ts). schemaOnce still builds each
+// one once per process, on first use.
+const resolveEntityOut = () => z.object({ ...pageShape, results: z.array(entitySchema), ambiguous: z.boolean(), snapshot_id: z.string(),
+  suggestions: z.array(z.object({ id: z.string(), name: z.string(), amira_url: citedUrl() })).optional(), hint: z.string().optional() });
+const getEntityGraphOut = () => z.object({ snapshot_id: z.string(), seed: z.string(), nodes: z.array(entitySchema).optional(), edges: z.array(edgeSchema).optional(),
+  total_edges: z.number().optional(), truncated: z.boolean().optional(), bounds: z.object({ max_nodes: z.number(), max_edges: z.number(), hops: z.number() }).optional(),
+  requested_bounds: z.object({ max_nodes: z.number().optional(), max_edges: z.number().optional() }).optional(),
+  neighbour_types: z.record(z.string(), z.number()).optional(), types: z.array(z.string()).optional(),
+  results: z.array(evidenceSchema).optional(), count: z.number().optional(), total_matches: z.number().optional(), offset: z.number().optional(),
+  has_more: z.boolean().optional(), next_offset: z.number().optional(), requested_limit: z.number().optional(), effective_limit: z.number().optional(),
+  response_limited: z.boolean().optional() });
+const getTextPassagesOut = () => z.object({ ...pageShape, results: z.array(z.object({ id: z.string(), title: z.string(), amira_url: citedUrl(),
+  ...(config.access === "curator" ? { matched_in: z.enum(["restricted_fulltext", "restricted_text", "restricted_transcript"]).optional() } : {}),
+  start: z.number(), end: z.number(), match_start: z.number(), match_end: z.number(), text: z.string() })),
+  snapshot_id: z.string(), scanned_matches_capped: z.boolean(), unavailable_ids: z.array(z.string()),
+  unavailable: z.array(z.object({ id: z.string(), reason: z.string(), note: z.string().optional() })).optional() });
+const compareCollectionsOut = () => z.object({ snapshot_id: z.string(), overlap_note: z.string(), cohorts: z.array(z.object({ type: z.string(), id: z.number(), name: z.string(),
+  amira_url: citedUrl(), total_items: z.number(), matched_items: z.number(), missing: counts, resource_types: counts, languages: counts,
+  date_range: z.object({ earliest: z.number(), latest: z.number() }).nullable() })) });
+const getDataQualityOut = () => z.object({ snapshot_id: z.string(), fetched_at: z.string(), schema_version: z.number(), counts, missing: counts,
+  unresolved_entities: z.number(), literal_entities: z.number(), refresh: refreshSchema,
+  semantic_neighbours: z.record(z.string(), z.unknown()).nullable() });
+const getSnapshotChangesOut = () => z.object({ status: z.enum(["ready", "history_unavailable"]), snapshots: z.array(z.object({ id: z.string(), fetched_at: z.string() })),
+  reason: z.string().optional(), hint: z.string().optional(),
+  from_id: z.string().optional(), to_id: z.string().optional(), results: z.array(z.object({ corpus: z.string(), id: z.number(),
+    change: z.enum(["added", "updated", "deleted"]), title: z.string(), amira_url: z.string().optional() })).optional(),
+  count: z.number().optional(), total_matches: z.number().optional(), offset: z.number().optional(), has_more: z.boolean().optional(), next_offset: z.number().optional(),
+  requested_limit: z.number().optional(), effective_limit: z.number().optional(), response_limited: z.boolean().optional() });
+
 export function registerResearchTools(server: Server, tools: ToolMap): void {
   tools.resolve_entity = server.registerTool("resolve_entity", {
     title: "Resolve an entity", annotations: READ_ONLY,
     description: "Resolve a label or typed ID to cited candidates. Returns ambiguity instead of merging names. Use a returned id with get_entity_graph or get_* tools.",
     inputSchema: schemaOnce("resolve_entity:in", () => z.strictObject({ query: querySchema, type: z.enum(entityTypes).optional(),
       limit: LIMITS.resolve_entity.schema, offset: offsetParam })),
-    outputSchema: schemaOnce("resolve_entity:out", () => z.object({ ...pageShape, results: z.array(entitySchema), ambiguous: z.boolean(), snapshot_id: z.string(),
-      suggestions: z.array(z.object({ id: z.string(), name: z.string(), amira_url: citedUrl() })).optional(), hint: z.string().optional() })),
-  }, async (args) => {
+    outputSchema: schemaOnce("resolve_entity:out", resolveEntityOut),
+  }, async (args): ReplyFor<ReturnType<typeof resolveEntityOut>> => {
     if (!allowStructured()) return exposureRestrictedResult("structured", "resolve_entity");
     const store = callStore();
     const { limit, echo } = LIMITS.resolve_entity.resolve(args.limit);
@@ -89,14 +118,8 @@ export function registerResearchTools(server: Server, tools: ToolMap): void {
       types: z.array(z.enum(entityTypes)).min(1).max(entityTypes.length).optional(),
       edge_id: z.string().max(64).optional(), snapshot_id: z.string().max(64).optional(), offset: offsetParam,
       limit: LIMITS.graph_evidence.schema })),
-    outputSchema: schemaOnce("get_entity_graph:out", () => z.object({ snapshot_id: z.string(), seed: z.string(), nodes: z.array(entitySchema).optional(), edges: z.array(edgeSchema).optional(),
-      total_edges: z.number().optional(), truncated: z.boolean().optional(), bounds: z.object({ max_nodes: z.number(), max_edges: z.number(), hops: z.number() }).optional(),
-      requested_bounds: z.object({ max_nodes: z.number().optional(), max_edges: z.number().optional() }).optional(),
-      neighbour_types: z.record(z.string(), z.number()).optional(), types: z.array(z.string()).optional(),
-      results: z.array(evidenceSchema).optional(), count: z.number().optional(), total_matches: z.number().optional(), offset: z.number().optional(),
-      has_more: z.boolean().optional(), next_offset: z.number().optional(), requested_limit: z.number().optional(), effective_limit: z.number().optional(),
-      response_limited: z.boolean().optional() })),
-  }, async (args) => {
+    outputSchema: schemaOnce("get_entity_graph:out", getEntityGraphOut),
+  }, async (args): ReplyFor<ReturnType<typeof getEntityGraphOut>> => {
     if (!allowStructured()) return exposureRestrictedResult("structured", "get_entity_graph");
     const store = callStore();
     const id = snapshotId(store.manifest);
@@ -134,12 +157,8 @@ export function registerResearchTools(server: Server, tools: ToolMap): void {
       .describe(config.access === "curator" ? "publication:, video:, podcast:, chronicle: or research_item: ids" : "publication:, video:, podcast: or chronicle: ids"),
       keyword: querySchema, radius: z.number().int().min(20).max(500).optional(), offset: offsetParam,
       limit: LIMITS.get_text_passages.schema })),
-    outputSchema: schemaOnce("get_text_passages:out", () => z.object({ ...pageShape, results: z.array(z.object({ id: z.string(), title: z.string(), amira_url: citedUrl(),
-      ...(config.access === "curator" ? { matched_in: z.enum(["restricted_fulltext", "restricted_text", "restricted_transcript"]).optional() } : {}),
-      start: z.number(), end: z.number(), match_start: z.number(), match_end: z.number(), text: z.string() })),
-      snapshot_id: z.string(), scanned_matches_capped: z.boolean(), unavailable_ids: z.array(z.string()),
-      unavailable: z.array(z.object({ id: z.string(), reason: z.string(), note: z.string().optional() })).optional() })),
-  }, async (args) => {
+    outputSchema: schemaOnce("get_text_passages:out", getTextPassagesOut),
+  }, async (args): ReplyFor<ReturnType<typeof getTextPassagesOut>> => {
     if (!allowFullText()) return exposureRestrictedResult("full", "get_text_passages");
     const store = callStore();
     const { limit, echo } = LIMITS.get_text_passages.resolve(args.limit);
@@ -220,10 +239,8 @@ export function registerResearchTools(server: Server, tools: ToolMap): void {
     description: "Compare 2–4 projects or collections (id or code from list_collections) with identical research-item filters. Reports denominators, missingness, dates and top types/languages.",
     inputSchema: schemaOnce("compare_collections:in", () => z.strictObject({ cohorts: z.array(z.strictObject({ type: z.enum(["project", "collection"]), id: z.string().min(1).max(256) })).min(2).max(4),
       filters: researchFilters.optional() })),
-    outputSchema: schemaOnce("compare_collections:out", () => z.object({ snapshot_id: z.string(), overlap_note: z.string(), cohorts: z.array(z.object({ type: z.string(), id: z.number(), name: z.string(),
-      amira_url: citedUrl(), total_items: z.number(), matched_items: z.number(), missing: counts, resource_types: counts, languages: counts,
-      date_range: z.object({ earliest: z.number(), latest: z.number() }).nullable() })) })),
-  }, async (args) => {
+    outputSchema: schemaOnce("compare_collections:out", compareCollectionsOut),
+  }, async (args): ReplyFor<ReturnType<typeof compareCollectionsOut>> => {
     if (!allowStructured()) return exposureRestrictedResult("structured", "compare_collections");
     const store = callStore();
     const refused = researchFilterError(args.filters ?? {}, store);
@@ -264,10 +281,8 @@ export function registerResearchTools(server: Server, tools: ToolMap): void {
     title: "Inspect data coverage", annotations: READ_ONLY,
     description: "Snapshot coverage and missing metadata, unresolved loaded-authority links, semantic-neighbour coverage and sanitized refresh status. Missing catalogue metadata is not evidence of real-world absence.",
     inputSchema: schemaOnce("get_data_quality:in", () => z.strictObject({})),
-    outputSchema: schemaOnce("get_data_quality:out", () => z.object({ snapshot_id: z.string(), fetched_at: z.string(), schema_version: z.number(), counts, missing: counts,
-      unresolved_entities: z.number(), literal_entities: z.number(), refresh: refreshSchema,
-      semantic_neighbours: z.record(z.string(), z.unknown()).nullable() })),
-  }, async () => {
+    outputSchema: schemaOnce("get_data_quality:out", getDataQualityOut),
+  }, async (): ReplyFor<ReturnType<typeof getDataQualityOut>> => {
     if (!allowStructured()) return exposureRestrictedResult("structured", "get_data_quality");
     const store = callStore();
     const quality = store.cached("quality", () => {
@@ -296,13 +311,8 @@ export function registerResearchTools(server: Server, tools: ToolMap): void {
     description: "Page added/updated/deleted records between retained snapshots from this Omeka instance. Lists available snapshot IDs when fewer than two exist. For recent additions without history, use added_since on the search tools.",
     inputSchema: schemaOnce("get_snapshot_changes:in", () => z.strictObject({ from_id: z.string().max(64).optional(), to_id: z.string().max(64).optional(),
       corpus: z.enum(CORPORA).optional(), offset: offsetParam, limit: LIMITS.get_snapshot_changes.schema })),
-    outputSchema: schemaOnce("get_snapshot_changes:out", () => z.object({ status: z.enum(["ready", "history_unavailable"]), snapshots: z.array(z.object({ id: z.string(), fetched_at: z.string() })),
-      reason: z.string().optional(), hint: z.string().optional(),
-      from_id: z.string().optional(), to_id: z.string().optional(), results: z.array(z.object({ corpus: z.string(), id: z.number(),
-        change: z.enum(["added", "updated", "deleted"]), title: z.string(), amira_url: z.string().optional() })).optional(),
-      count: z.number().optional(), total_matches: z.number().optional(), offset: z.number().optional(), has_more: z.boolean().optional(), next_offset: z.number().optional(),
-      requested_limit: z.number().optional(), effective_limit: z.number().optional(), response_limited: z.boolean().optional() })),
-  }, async (args) => {
+    outputSchema: schemaOnce("get_snapshot_changes:out", getSnapshotChangesOut),
+  }, async (args): ReplyFor<ReturnType<typeof getSnapshotChangesOut>> => {
     if (!allowStructured()) return exposureRestrictedResult("structured", "get_snapshot_changes");
     const store = callStore();
     const available = await retainedSnapshots(store);
@@ -314,7 +324,7 @@ export function registerResearchTools(server: Server, tools: ToolMap): void {
         { terse: `Unknown snapshot id: ${unknown.join(", ")}.` });
     }
     if (available.length < 2) {
-      return textResult({ status: "history_unavailable", snapshots: meta,
+      return textResult({ status: "history_unavailable" as const, snapshots: meta,
         reason: "Only the served snapshot is retained here; a diff needs two (history accumulates as refreshes replace the snapshot).",
         ...(guidanceEnabled() ? { hint: "For recent additions, use added_since (or modified_since) on search_research_items or search_publications." } : {}) });
     }
@@ -323,6 +333,6 @@ export function registerResearchTools(server: Server, tools: ToolMap): void {
     const changes = snapshotDiff(before, after, args.corpus ? [args.corpus] : CORPORA);
     const { limit, echo } = LIMITS.get_snapshot_changes.resolve(args.limit);
     return textResult(pageOf(changes, capOffset(args.offset), limit, (c) => c,
-      { status: "ready", snapshots: meta, from_id: fromId, to_id: toId, ...echo }));
+      { status: "ready" as const, snapshots: meta, from_id: fromId, to_id: toId, ...echo }));
   });
 }

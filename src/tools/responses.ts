@@ -4,6 +4,8 @@ export type { ErrorCode } from "../errorCodes.js";
 import { exposureMessage } from "../exposure.js";
 import { guidanceEnabled } from "../guidance.js";
 export type Server = import("@modelcontextprotocol/server").McpServer;
+type StandardSchemaWithJSON = import("@modelcontextprotocol/server").StandardSchemaWithJSON;
+type ToolResultFor<S extends StandardSchemaWithJSON> = import("@modelcontextprotocol/server").ToolResultFor<S>;
 
 /** Maximum length of any single free-text field returned to the model. */
 export const CHARACTER_LIMIT = 25000;
@@ -46,16 +48,32 @@ export function scrub<T>(value: T): T {
 /** Standard tool result: COMPACT JSON text (pretty-printing cost ~24% of every
  * response pre-1.0) plus structuredContent for structured-data clients (the
  * policy keeps it only on tools with an output schema or an app). */
-export function textResult(payload: Record<string, unknown>): {
+export type TextResult<T extends Record<string, unknown> = Record<string, unknown>> = {
   content: { type: "text"; text: string }[];
-  structuredContent: Record<string, unknown>;
-} {
+  structuredContent: T;
+};
+
+/** A tool error. `isError: true` exempts it from the output schema, both when
+ * the SDK validates at runtime and in a callback typed with `ToolResultFor`. */
+export type ErrorResult = TextResult & { isError: true };
+
+/** Standard tool result. Generic in the payload so a callback typed with the
+ * `ReplyFor<typeof outputSchema>` checks `structuredContent` at compile time. */
+export function textResult<T extends Record<string, unknown>>(payload: T): TextResult<T> {
   const clean = scrub(payload);
   return {
     content: [{ type: "text" as const, text: JSON.stringify(clean) }],
     structuredContent: clean,
   };
 }
+
+/**
+ * What an async tool callback returns when its output schema is `S`. Annotating
+ * the callback with it (SDK 2.5 `ToolResultFor`) checks every successful
+ * result's `structuredContent` against the schema at compile time; results with
+ * `isError: true` stay exempt. The SDK validates at runtime either way.
+ */
+export type ReplyFor<S extends StandardSchemaWithJSON> = Promise<ToolResultFor<S>>;
 
 /**
  * Uniform structured error (report §error-handling): `{ error: { code, message,
@@ -72,7 +90,7 @@ export function errorResult(
   code: ErrorCode,
   message: string,
   extra: { suggested_tool?: string; available_values?: unknown[]; terse?: string } = {},
-): ReturnType<typeof textResult> & { isError: true } {
+): ErrorResult {
   if (!guidanceEnabled()) return { ...textResult({ error: { code, message: extra.terse ?? message } }), isError: true };
   const error: Record<string, unknown> = { code, message };
   if (extra.suggested_tool) error.suggested_tool = extra.suggested_tool;
@@ -81,12 +99,12 @@ export function errorResult(
 }
 
 /** Structured refusal when an opt-in text is hidden by the exposure level. */
-export function textAccessDisabledResult(field: WindowField): ReturnType<typeof textResult> {
+export function textAccessDisabledResult(field: WindowField): ErrorResult {
   return errorResult("text_access_disabled", `The ${field} is hidden at this exposure level. ${exposureMessage("full")}`);
 }
 
 /** Structured refusal for a whole tool/filter gated by the exposure level. */
-export function exposureRestrictedResult(needs: "descriptive" | "structured" | "full", what: string): ReturnType<typeof textResult> {
+export function exposureRestrictedResult(needs: "descriptive" | "structured" | "full", what: string): ErrorResult {
   return errorResult("exposure_restricted", `${what} is not available: ${exposureMessage(needs)}`);
 }
 
@@ -102,6 +120,6 @@ export function emptyExportHint<T extends { content: { type: string }[]; structu
 }
 
 /** Render a typed query-layer error (src/researchItemQuery.ts QueryError). */
-export function queryErrorResult(err: { code: ErrorCode; message: string; needs?: "descriptive" | "structured" | "full" }) {
+export function queryErrorResult(err: { code: ErrorCode; message: string; needs?: "descriptive" | "structured" | "full" }): ErrorResult {
   return err.needs ? errorResult("exposure_restricted", `${err.message}: ${exposureMessage(err.needs)}`) : errorResult(err.code, err.message);
 }

@@ -6,7 +6,7 @@ import { callStore } from "./callStore.js";
 import { SITE_BASE, config } from "../config.js";
 import { visibilityCounts } from "./curator.js";
 import { allowStructured, exposureLevel } from "../exposure.js";
-import { READ_ONLY, textResult, type Server } from "./_shared.js";
+import { READ_ONLY, textResult, type ReplyFor, type Server } from "./_shared.js";
 import { APP_ENTRY_POINT_META } from "./apps.js";
 import type { University } from "../types.js";
 import { overviewSchema } from "./outputSchemas.js";
@@ -34,7 +34,7 @@ export function registerOverviewTools(server: Server, tools: ToolMap): void {
       inputSchema: schemaOnce("get_collection_overview:in", () => z.strictObject({})),
       outputSchema: schemaOnce("get_collection_overview:out", () => overviewSchema),
     },
-    async () => {
+    async (): ReplyFor<typeof overviewSchema> => {
       const store = callStore();
 
       const payload = store.cached(`overview:${exposureLevel()}`, () => {

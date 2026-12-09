@@ -5,6 +5,26 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+No changes to tools, responses or data handling.
+
+- **MCP TypeScript SDK 2.5.0** (`@modelcontextprotocol/server` and `/client`,
+  from 2.4.0). The stdio bundle shrinks by 16% (`server/index.js` 2.63 MB to
+  2.20 MB). The SDK's new text block for results with only `structuredContent`
+  changes nothing here: every tool result already carries its JSON text.
+  OpenTelemetry, which the SDK now depends on, stays off.
+- **SDK diagnostics through the server's logger.** The SDK's own warnings
+  (tool names, `x-mcp-header` declarations, schema fallbacks) now go to stderr
+  with the `[amira] sdk:` prefix, once per process instead of once per HTTP
+  request, and never to stdout. A unit test fails if building any server
+  surface raises one.
+- **Tool results checked against their output schemas at compile time.** The
+  eleven tools that advertise an output schema type their callbacks with
+  `ReplyFor<…>`, so a payload that drifts from the schema fails
+  `npm run typecheck` as well as the SDK's runtime validation. `pageOf()` and
+  `textResult()` now keep the types of the fields they carry.
+
 ## 1.44.1 — 2026-12-08
 
 Security maintenance release; no changes to tools or data handling.

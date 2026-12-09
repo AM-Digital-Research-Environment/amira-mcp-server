@@ -41,7 +41,7 @@ import { publicationExportPage } from "./publicationExport.js";
 import { languagesOf, publicationDidYouMean, publicationFilters, publicationFilterError, selectPublications } from "../publicationQuery.js";
 import { keywordPredicate } from "../matching.js";
 import { guidanceEnabled } from "../guidance.js";
-import { queryErrorResult } from "./responses.js";
+import { queryErrorResult, type ReplyFor } from "./responses.js";
 import { exportLink, EXPORT_FORMATS } from "../resources.js";
 import { fold } from "../text.js";
 import { APP_UI_META } from "./apps.js";
@@ -53,6 +53,29 @@ const LIMITS = {
   list_publication_facets: limitParam(25, 100),
   list_journals: limitParam(50, 200),
 };
+
+// Output schemas, hoisted so each tool's callback can be typed against its
+// schema (ReplyFor, src/tools/responses.ts). schemaOnce still builds each
+// one once per process, on first use.
+const listPublicationFacetsOut = () => z.object({
+  facet: z.string(),
+  total_publications: z.number(),
+  missing_values: z.number(),
+  count: z.number(),
+  total_matches: z.number(),
+  offset: z.number(),
+  has_more: z.boolean(),
+  next_offset: z.number().optional(),
+  filters: z.record(z.string(), z.unknown()).optional(),
+  requested_limit: z.number().optional(),
+  effective_limit: z.number().optional(),
+  response_limited: z.boolean().optional(),
+  results: z.array(z.object({
+    value: z.string(),
+    publication_count: z.number(),
+    amira_url: z.string().optional(),
+  })),
+});
 
 export function registerPublicationTools(server: Server, tools: ToolMap): void {
   // === search_publications ==================================================
@@ -233,27 +256,9 @@ export function registerPublicationTools(server: Server, tools: ToolMap): void {
         limit: LIMITS.list_publication_facets.schema,
         offset: offsetParam,
       })),
-      outputSchema: schemaOnce("list_publication_facets:out", () => z.object({
-        facet: z.string(),
-        total_publications: z.number(),
-        missing_values: z.number(),
-        count: z.number(),
-        total_matches: z.number(),
-        offset: z.number(),
-        has_more: z.boolean(),
-        next_offset: z.number().optional(),
-        filters: z.record(z.string(), z.unknown()).optional(),
-        requested_limit: z.number().optional(),
-        effective_limit: z.number().optional(),
-        response_limited: z.boolean().optional(),
-        results: z.array(z.object({
-          value: z.string(),
-          publication_count: z.number(),
-          amira_url: z.string().optional(),
-        })),
-      })),
+      outputSchema: schemaOnce("list_publication_facets:out", listPublicationFacetsOut),
     },
-    async ({ facet, limit: rawLimit, offset: rawOffset, ...filters }) => {
+    async ({ facet, limit: rawLimit, offset: rawOffset, ...filters }): ReplyFor<ReturnType<typeof listPublicationFacetsOut>> => {
       if (!allowStructured()) return exposureRestrictedResult("structured", "list_publication_facets");
       const args = { ...filters, limit: rawLimit, offset: rawOffset };
       const invalid = publicationFilterError(filters);

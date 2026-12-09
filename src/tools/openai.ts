@@ -41,6 +41,7 @@ import {
   type Server,
   type WindowField,
   type WindowOpts,
+  type ReplyFor,
 } from "./_shared.js";
 import { itemUrl } from "../urls.js";
 import { parseTypedId } from "../typedIds.js";
@@ -411,6 +412,30 @@ function renderRecord<K extends FetchKind>(kind: K, store: DataStore, key: strin
   return rec ? FETCH_RENDERERS[kind](rec, ctx) : null;
 }
 
+// Output schemas, hoisted so each tool's callback can be typed against its
+// schema (ReplyFor, src/tools/responses.ts). schemaOnce still builds each
+// one once per process, on first use.
+const searchOut = () => z.object({
+  results: z.array(
+    z.object({
+      id: z.string().describe("Typed record id, e.g. 'item:9902'"),
+      title: z.string(),
+      url: z.string().describe(config.access === "curator"
+        ? "The public AMIRA record page; for a private record, its Omeka admin page (curators only)"
+        : "The AMIRA/Omeka record page"),
+    }),
+  ),
+  requested_limit: z.number().optional(),
+  effective_limit: z.number().optional(),
+});
+const fetchOut = () => z.object({
+  id: z.string().optional(),
+  title: z.string().optional(),
+  text: z.string().optional(),
+  url: z.string().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
 export function registerOpenAITools(server: Server, tools: ToolMap): void {
   // === search ===============================================================
   tools.search = server.registerTool(
@@ -428,21 +453,9 @@ export function registerOpenAITools(server: Server, tools: ToolMap): void {
         limit: SEARCH_LIMIT.schema,
         types: z.array(z.enum(SEARCH_TYPES)).optional().describe("Restrict to these record kinds"),
       })),
-      outputSchema: schemaOnce("search:out", () => z.object({
-        results: z.array(
-          z.object({
-            id: z.string().describe("Typed record id, e.g. 'item:9902'"),
-            title: z.string(),
-            url: z.string().describe(config.access === "curator"
-              ? "The public AMIRA record page; for a private record, its Omeka admin page (curators only)"
-              : "The AMIRA/Omeka record page"),
-          }),
-        ),
-        requested_limit: z.number().optional(),
-        effective_limit: z.number().optional(),
-      })),
+      outputSchema: schemaOnce("search:out", searchOut),
     },
-    async ({ query, limit, types }) => {
+    async ({ query, limit, types }): ReplyFor<ReturnType<typeof searchOut>> => {
       const store = callStore();
       const capped = SEARCH_LIMIT.resolve(limit);
       const results = runSearch(store, query, capped.limit, types as SearchType[] | undefined).map((h) => ({
@@ -470,15 +483,9 @@ export function registerOpenAITools(server: Server, tools: ToolMap): void {
         ...fulltextWindowParams,
         max_chars: z.number().int().min(1).optional().describe("Cap on the whole returned text body, default/max 25000"),
       })),
-      outputSchema: schemaOnce("fetch:out", () => z.object({
-        id: z.string().optional(),
-        title: z.string().optional(),
-        text: z.string().optional(),
-        url: z.string().optional(),
-        metadata: z.record(z.string(), z.unknown()).optional(),
-      })),
+      outputSchema: schemaOnce("fetch:out", fetchOut),
     },
-    async ({ id, include_transcript, transcript_offset, transcript_max_chars, include_fulltext, fulltext_offset, fulltext_max_chars, max_chars }) => {
+    async ({ id, include_transcript, transcript_offset, transcript_max_chars, include_fulltext, fulltext_offset, fulltext_max_chars, max_chars }): ReplyFor<ReturnType<typeof fetchOut>> => {
       const store = callStore();
       const maxChars = capLimit(max_chars, CHARACTER_LIMIT, CHARACTER_LIMIT);
       const payload = fetchDoc(store, id, {

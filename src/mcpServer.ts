@@ -11,6 +11,7 @@ import { registerDataResources } from "./resources.js";
 import { registerSkills, skillsEnabled } from "./skills.js";
 import { guidanceEnabled } from "./guidance.js";
 import { config } from "./config.js";
+import { sdkLogger } from "./sdkLogger.js";
 
 export const VERSION = typeof __SERVER_VERSION__ !== "undefined" ? __SERVER_VERSION__ : "dev";
 /** The emblem, injected by esbuild like the version; absent when the source runs unbundled (#59). */
@@ -195,6 +196,7 @@ export function createAmiraServer(opts: CreateServerOptions = {}): McpServer {
       supportedProtocolVersions: PROTOCOL_VERSIONS,
       cacheHints: config.access === "curator" ? CURATOR_CACHE_HINTS : CACHE_HINTS,
       maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,
+      logger: sdkLogger,
       capabilities: {
         ...(guidance ? FIXED_LISTS : { tools: FIXED_LISTS.tools, resources: FIXED_LISTS.resources }),
       },

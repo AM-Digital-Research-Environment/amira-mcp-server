@@ -88,14 +88,16 @@ export interface Page<T> {
 export const PAGE_CHAR_BUDGET = 40_000;
 
 /** Paginate `all`, mapping ONLY the returned page through `toSummary`, and stop
- * early (with `response_limited`) when the page would exceed the budget. */
-export function pageOf<T, S>(
+ * early (with `response_limited`) when the page would exceed the budget. The
+ * envelope keeps the types of `extra`, so a typed tool callback (ReplyFor)
+ * checks them against the tool's output schema. */
+export function pageOf<T, S, E extends Record<string, unknown> = Record<never, never>>(
   all: T[],
   offset: number,
   limit: number,
   toSummary: (t: T) => S,
-  extra: Record<string, unknown> = {},
-): Page<S> {
+  extra: E = {} as E,
+): Page<S> & E {
   const total = all.length;
   const results: S[] = [];
   let chars = 0;
@@ -121,7 +123,7 @@ export function pageOf<T, S>(
   };
   if (hasMore) env.next_offset = offset + results.length;
   if (limited) env.response_limited = true;
-  return env;
+  return env as Page<S> & E;
 }
 
 /** Echo only the filters the caller actually passed (no null noise — D10).

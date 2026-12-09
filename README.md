@@ -807,6 +807,15 @@ work on the entry points:
   and `createMcpHandler(factory)` decide the era per connection/request and pin
   an instance from the factory. Connecting a bare `StdioServerTransport` or
   `NodeStreamableHTTPServerTransport` by hand serves the 2025 era only.
+- **The SDK's diagnostics go through `src/sdkLogger.ts`.** The `logger` option
+  (SDK 2.5) on `McpServer` and `createMcpHandler` sends its warnings to stderr
+  with the `[amira] sdk:` prefix, once per process, and drops debug output,
+  which Node's `console.debug` would write to stdout and so into the stdio
+  stream.
+- **Output schemas are checked at compile time.** A tool that declares an
+  `outputSchema` types its callback with `ReplyFor<…>` (`src/tools/responses.ts`),
+  so a payload that no longer matches fails `npm run typecheck`. Hoist the
+  schema builder to module scope to name its type.
 
 Concretely on the wire: `server/discover` advertises `["2026-07-28"]`, results
 carry `resultType`, and the cacheable results carry real `ttlMs` / `cacheScope`

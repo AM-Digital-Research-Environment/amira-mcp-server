@@ -16,6 +16,7 @@ export {
 export { itemUrl, itemUrlOrNull } from "./urls.js";
 export { generateItemCitation } from "./citation.js";
 export { createAmiraServer } from "./mcpServer.js";
+export { sdkLogger } from "./sdkLogger.js";
 export { CURATOR_ONLY_SKILLS, loadSkillCatalog, loadSkillsExtension, skillUriKey } from "./skills.js";
 export { exposureLevel } from "./exposure.js";
 export { guidanceEnabled, stripSchemaText } from "./guidance.js";

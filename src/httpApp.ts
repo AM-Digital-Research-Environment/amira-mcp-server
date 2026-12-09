@@ -28,6 +28,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { localhostHostValidation, originValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createAmiraServer, VERSION } from "./mcpServer.js";
 import { config } from "./config.js";
+import { sdkLogger } from "./sdkLogger.js";
 import { currentStore, refreshStatus } from "./data.js";
 import { createTokenStore, type TokenStore } from "./access.js";
 
@@ -375,6 +376,7 @@ export function createHttpApp(opts: HttpAppOptions = {}) {
   const mcpEntry = createMcpHandler(() => createAmiraServer({ openai: true }), {
     maxRequestBodySize: MAX_REQUEST_BYTES,
     onerror: (err) => console.error(`[amira] mcp handler error: ${err.message}`),
+    logger: sdkLogger,
   });
   const mcpHandler = toNodeHandler(mcpEntry, {
     maxRequestBodySize: MAX_REQUEST_BYTES,
