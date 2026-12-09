@@ -5,7 +5,7 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## Unreleased
+## 1.45.0 — 2026-12-09
 
 No changes to tools, responses or data handling.
 
@@ -24,6 +24,8 @@ No changes to tools, responses or data handling.
   `ReplyFor<…>`, so a payload that drifts from the schema fails
   `npm run typecheck` as well as the SDK's runtime validation. `pageOf()` and
   `textResult()` now keep the types of the fields they carry.
+- `biome.json` points at the Biome 2.6.9 schema, so `npm run lint` is silent
+  again after the 1.44.1 dev-dependency update.
 
 ## 1.44.1 — 2026-12-08
 
