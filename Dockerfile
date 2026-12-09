@@ -15,7 +15,7 @@
 # .github/workflows/image-scan.yml check the result with Trivy.
 
 ARG SNAPSHOT_STAGE=fetch
-FROM node:26-slim@sha256:5adad64f9a1fca2d51972caa65983634c8a774eb300d72b20f7f2a0f60368072 AS build
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
@@ -39,7 +39,7 @@ RUN node --input-type=module -e "import {loadSnapshot} from './server/lib.js'; a
 
 FROM ${SNAPSHOT_STAGE} AS snapshot
 
-FROM node:26-slim@sha256:5adad64f9a1fca2d51972caa65983634c8a774eb300d72b20f7f2a0f60368072 AS run
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS run
 # Releases push this image to ghcr.io (.github/workflows/release.yml).
 LABEL org.opencontainers.image.source="https://github.com/AM-Digital-Research-Environment/amira-mcp-server" \
       io.modelcontextprotocol.server.name="io.github.AM-Digital-Research-Environment/amira-mcp-server"
