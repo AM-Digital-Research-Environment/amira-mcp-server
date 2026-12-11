@@ -5,7 +5,7 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## Unreleased
+## 1.46.1 — 2026-12-11
 
 - **The ICDL item sets are excluded by default.** The ICDL import created
   them on AMIRA, so `AMIRA_EXCLUDE_ITEM_SET_IDS` now defaults to 51693
