@@ -5,6 +5,14 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+- **The ICDL item sets are excluded by default.** The ICDL import created
+  them on AMIRA, so `AMIRA_EXCLUDE_ITEM_SET_IDS` now defaults to 51693
+  (*ICDL Bibliographic Database*) and 51694 (*GDO Roundtables and
+  Symposia*): no deployment setting is needed to keep them out of the
+  `item_sets` corpus and `list_collections`. `0` excludes nothing.
+
 ## 1.46.0 — 2026-12-11
 
 - **The ICDL bibliography stays out of the snapshot.** It moves to a

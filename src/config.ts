@@ -151,6 +151,12 @@ function parseIdList(raw: string | undefined): number[] {
   return [...new Set(ids)].sort((a, b) => a - b);
 }
 
+/** AMIRA's item sets that belong to the separate ICDL site (/s/icdl; MongoDB2OmekaS
+ * issue 50): 51693 "ICDL Bibliographic Database", 51694 "GDO Roundtables and
+ * Symposia". Left out of the `item_sets` corpus unless AMIRA_EXCLUDE_ITEM_SET_IDS
+ * says otherwise. */
+export const DEFAULT_EXCLUDED_ITEM_SET_IDS: readonly number[] = [51693, 51694];
+
 /** The hosted curator endpoint the .mcpb relay forwards to by default (#26). */
 export const DEFAULT_CURATOR_URL = "https://data.africamultiple.uni-bayreuth.de/curator/mcp";
 
@@ -189,8 +195,10 @@ export function loadConfig(env: Env) {
    * bibliography, MongoDB2OmekaS issue 50) neither counts nor leaks. */
   const siteId = parsePositiveInt(envValue("AMIRA_SITE_ID", env)) ?? 1;
   /** Item sets of other sites, left out of the `item_sets` corpus
-   * (`list_collections`): AMIRA_EXCLUDE_ITEM_SET_IDS, comma-separated ids. */
-  const excludedItemSetIds = parseIdList(envValue("AMIRA_EXCLUDE_ITEM_SET_IDS", env));
+   * (`list_collections`): AMIRA_EXCLUDE_ITEM_SET_IDS, comma-separated ids, or
+   * AMIRA's ICDL sets when unset; `0` (or `none`) excludes nothing. */
+  const excludedRaw = envValue("AMIRA_EXCLUDE_ITEM_SET_IDS", env);
+  const excludedItemSetIds = excludedRaw === undefined ? [...DEFAULT_EXCLUDED_ITEM_SET_IDS] : parseIdList(excludedRaw);
   const access: "public" | "curator" = accessSetting === "curator" ? "curator" : "public";
 
   return {

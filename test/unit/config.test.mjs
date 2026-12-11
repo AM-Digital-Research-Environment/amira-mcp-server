@@ -125,7 +125,7 @@ test("loadConfig: an empty or all-placeholder environment resolves to the defaul
     assert.equal(c.cacheDirConfigured, false);
     assert.equal(c.curatorRelay, false);
     assert.equal(c.siteId, 1);
-    assert.deepEqual(c.excludedItemSetIds, []);
+    assert.deepEqual(c.excludedItemSetIds, [51693, 51694], "AMIRA's ICDL item sets by default");
   }
 });
 
@@ -135,6 +135,8 @@ test("loadConfig: the AMIRA site id and the excluded item sets", () => {
   assert.deepEqual(c.excludedItemSetIds, [811, 812], "deduplicated, sorted, junk ignored");
   assert.equal(lib.loadConfig({ AMIRA_SITE_ID: "abc" }).siteId, 1, "an invalid site id falls back to 1");
   assert.equal(lib.loadConfig({ AMIRA_SITE_ID: "0" }).siteId, 1);
+  assert.deepEqual(lib.loadConfig({ AMIRA_EXCLUDE_ITEM_SET_IDS: "0" }).excludedItemSetIds, [], "0 excludes nothing");
+  assert.deepEqual(lib.loadConfig({ AMIRA_EXCLUDE_ITEM_SET_IDS: "none" }).excludedItemSetIds, []);
 });
 
 test("loadConfig: real values are read from the environment given, not process.env", () => {
