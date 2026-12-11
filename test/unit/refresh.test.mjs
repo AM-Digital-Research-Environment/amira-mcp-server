@@ -75,9 +75,12 @@ async function startStub(state) {
         const items = page === 1 ? CORPUS_ITEMS[query] ?? [] : [];
         return reply(items, (CORPUS_ITEMS[query] ?? []).length);
       }
-      case "/api/item_sets":
-        if (probe) return reply([{ "o:id": 8001, "o:modified": { "@value": SETS_MODIFIED } }], 1);
-        return reply(page === 1 ? [{ "o:id": 8001, "o:title": "Refreshed Set" }] : [], 1);
+      case "/api/item_sets": {
+        // `state.extraSets` adds sets of another site (the ICDL bibliography).
+        const sets = [{ "o:id": 8001, "o:title": "Refreshed Set" }, ...(state.extraSets ?? [])];
+        if (probe) return reply([{ "o:id": 8001, "o:modified": { "@value": SETS_MODIFIED } }], sets.length);
+        return reply(page === 1 ? sets : [], sets.length);
+      }
       case "/api/media":
         return reply([], 0);
       case "/api/properties":
@@ -212,6 +215,16 @@ test("a stale probe triggers a crawl that is published to the cache and hot-swap
   assert.equal(published.data.item_sets[0].title, "Refreshed Set");
 });
 
+test("item sets of another site (AMIRA_EXCLUDE_ITEM_SET_IDS) are crawled for the count but never kept", { timeout: 20_000 }, async (t) => {
+  const stub = await startStub({ maxModified: REMOTE_MODIFIED, total: 3, extraSets: [{ "o:id": 8002, "o:title": "ICDL Bibliographic Database" }] });
+  t.after(() => stub.close());
+  const { stderr, cacheSnapshotDir } = await runChild(stub, { env: { AMIRA_EXCLUDE_ITEM_SET_IDS: "8002, 9999" } });
+  const published = await lib.loadSnapshot(cacheSnapshotDir);
+  assert.deepEqual(published.data.item_sets.map((s) => s.title), ["Refreshed Set"], stderr);
+  assert.equal(published.manifest.counts.item_sets, 1);
+  assert.match(stderr, /crawled item_sets: 1 \(1 excluded\)/);
+});
+
 test("a refreshed snapshot is swapped in with its indexes already built", { timeout: 20_000 }, async (t) => {
   const stub = await startStub({ maxModified: REMOTE_MODIFIED, total: 3 });
   t.after(stub.close);
@@ -316,6 +329,11 @@ test("probeRemote reads both freshness signals from a real HTTP API", async (t) 
   assert.deepEqual(await lib.probeRemote(stub.api), {
     maxModified: REMOTE_MODIFIED, totalItems: 42, totalItemSets: 1, itemSetsSignature: JSON.stringify([1, SETS_MODIFIED]),
   });
+  // The item probe counts the AMIRA site's items, not the whole instance.
+  const itemProbes = () => stub.requests.filter((r) => r.path === "/api/items" && r.params.get("sort_by") === "modified");
+  assert.deepEqual(itemProbes().map((r) => r.params.get("site_id")), ["1"]);
+  await lib.probeRemote(stub.api, undefined, 7);
+  assert.equal(itemProbes().at(-1).params.get("site_id"), "7");
   const failing = await startStub({ maxModified: REMOTE_MODIFIED, total: 42, fail: "/api/item_sets" });
   t.after(() => failing.close());
   await assert.rejects(lib.probeRemote(failing.api), /HTTP 404/);

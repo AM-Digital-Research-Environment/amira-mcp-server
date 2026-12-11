@@ -30,11 +30,13 @@ export async function probeCuratorAuth(apiBase: string, signal?: AbortSignal, pr
   }
 }
 
-/** One-request freshness probe: max o:modified + unfiltered item total (D11). */
+/** One-request freshness probe: max o:modified + item total of the AMIRA site (D11).
+ * Scoped by site, not instance-wide: items of another site (the ICDL
+ * bibliography) never trigger a recrawl or change the recorded total. */
 export interface RemoteProbe { maxModified: string | null; totalItems: number; itemSetsSignature?: string; totalItemSets?: number }
-export async function probeRemote(apiBase: string, signal?: AbortSignal): Promise<RemoteProbe> {
+export async function probeRemote(apiBase: string, signal?: AbortSignal, siteId = config.siteId): Promise<RemoteProbe> {
   const { body, total } = await fetchJSON<OmekaItem[]>(
-    `${apiBase}/items?sort_by=modified&sort_order=desc&per_page=1`, signal,
+    `${apiBase}/items?site_id=${siteId}&sort_by=modified&sort_order=desc&per_page=1`, signal,
   );
   if (!Array.isArray(body) || !Number.isSafeInteger(total) || total < 0 || (total > 0 && !body[0])) {
     throw new Error("Omeka freshness probe returned an invalid item list or total-results header");

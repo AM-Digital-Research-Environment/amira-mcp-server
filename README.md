@@ -620,6 +620,8 @@ rather than given an invented label. Group ids are renumbered per build
 | `AMIRA_SITE_BASE` | Site base URL (advanced) | `https://data.africamultiple.uni-bayreuth.de` | Base for citations + refresh (`AMIRA_DASHBOARD_BASE` is honoured with a deprecation warning) |
 | `AMIRA_API_BASE` | — | `AMIRA_SITE_BASE/api` | Where the crawl and refresh fetch the API from: the full API URL including `/api`, e.g. `http://web/api` beside Omeka. Links still use `AMIRA_SITE_BASE`; URLs Omeka builds from the internal host are rewritten to it, and the snapshot identity stays the public API. Must be an absolute http(s) URL, or the server refuses to start |
 | `AMIRA_SITE_SLUG` | — | `amira` | Omeka site slug used in `amira_url` |
+| `AMIRA_SITE_ID` | — | `1` | Omeka id of the AMIRA site. The freshness probe counts its items, and curator mode lists only its private items, so another site on the instance (the ICDL bibliography) neither triggers a recrawl nor leaks |
+| `AMIRA_EXCLUDE_ITEM_SET_IDS` | — | — | Comma-separated item-set ids of other sites, left out of the `item_sets` corpus and `list_collections` (AMIRA lists the two ICDL sets) |
 | `AMIRA_DATA_DIR` | — | bundled `data/` | Override the bundled snapshot path (dev) |
 | `AMIRA_ENRICHMENT_BASE` | — | — | **Tests only**: fetch the full-text map and the corpus-vector releases from `<base>/raw`, `<base>/api` and `<base>/download` instead of GitHub (no token is sent) |
 | `AMIRA_EXPOSURE` | — | `full` | **Benchmark experiments only**: restrict which metadata the tools expose (see below) |

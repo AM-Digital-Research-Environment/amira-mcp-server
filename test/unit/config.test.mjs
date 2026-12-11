@@ -124,7 +124,17 @@ test("loadConfig: an empty or all-placeholder environment resolves to the defaul
     assert.equal(c.httpPort, 8787);
     assert.equal(c.cacheDirConfigured, false);
     assert.equal(c.curatorRelay, false);
+    assert.equal(c.siteId, 1);
+    assert.deepEqual(c.excludedItemSetIds, []);
   }
+});
+
+test("loadConfig: the AMIRA site id and the excluded item sets", () => {
+  const c = lib.loadConfig({ AMIRA_SITE_ID: "3", AMIRA_EXCLUDE_ITEM_SET_IDS: " 812, 811 811,x,-4,0 " });
+  assert.equal(c.siteId, 3);
+  assert.deepEqual(c.excludedItemSetIds, [811, 812], "deduplicated, sorted, junk ignored");
+  assert.equal(lib.loadConfig({ AMIRA_SITE_ID: "abc" }).siteId, 1, "an invalid site id falls back to 1");
+  assert.equal(lib.loadConfig({ AMIRA_SITE_ID: "0" }).siteId, 1);
 });
 
 test("loadConfig: real values are read from the environment given, not process.env", () => {

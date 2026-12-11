@@ -137,6 +137,20 @@ function readBearerToken(env: Env): string | undefined {
   return envValue("AMIRA_MCP_BEARER_TOKEN", env);
 }
 
+/** A positive integer, or undefined for anything else. */
+function parsePositiveInt(raw: string | undefined): number | undefined {
+  if (raw === undefined || !/^\d+$/.test(raw.trim())) return undefined;
+  const n = Number(raw.trim());
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+}
+
+/** Comma- or space-separated positive ids, deduplicated and sorted; anything else is ignored. */
+function parseIdList(raw: string | undefined): number[] {
+  if (raw === undefined) return [];
+  const ids = raw.split(/[\s,]+/).map((part) => parsePositiveInt(part)).filter((n): n is number => n !== undefined);
+  return [...new Set(ids)].sort((a, b) => a - b);
+}
+
 /** The hosted curator endpoint the .mcpb relay forwards to by default (#26). */
 export const DEFAULT_CURATOR_URL = "https://data.africamultiple.uni-bayreuth.de/curator/mcp";
 
@@ -169,11 +183,21 @@ export function loadConfig(env: Env) {
    * the entry points can refuse it; until then the server behaves as public.
    */
   const accessSetting = envValue("AMIRA_ACCESS", env)?.toLowerCase() ?? "public";
+  /** Omeka id of the AMIRA site (AMIRA_SITE_ID, default 1): instance-wide reads
+   * (the freshness probe, the curator's private-item crawl) are scoped to the
+   * items assigned to it, so another site of the instance (the ICDL
+   * bibliography, MongoDB2OmekaS issue 50) neither counts nor leaks. */
+  const siteId = parsePositiveInt(envValue("AMIRA_SITE_ID", env)) ?? 1;
+  /** Item sets of other sites, left out of the `item_sets` corpus
+   * (`list_collections`): AMIRA_EXCLUDE_ITEM_SET_IDS, comma-separated ids. */
+  const excludedItemSetIds = parseIdList(envValue("AMIRA_EXCLUDE_ITEM_SET_IDS", env));
   const access: "public" | "curator" = accessSetting === "curator" ? "curator" : "public";
 
   return {
     siteBase,
     siteSlug,
+    siteId,
+    excludedItemSetIds,
     apiBase,
     /** The API base the crawl and refresh fetch from (AMIRA_API_BASE; default apiBase). */
     fetchBase: resolveFetchBase(apiBaseSetting, apiBase),

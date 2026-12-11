@@ -191,10 +191,13 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
     if (body.length < PER_PAGE) break;
     await sleep(100, signal);
   }
-  raw.item_sets = itemSetsRaw;
   if (new Set(itemSetsRaw.map((item) => item["o:id"])).size !== itemSetsRaw.length ||
       itemSetsRaw.length !== before.totalItemSets) throw new Error("Item sets changed during the crawl");
-  log(`crawled item_sets: ${itemSetsRaw.length}`);
+  // Item sets of another site (AMIRA_EXCLUDE_ITEM_SET_IDS) are counted against
+  // the probe above but never kept: the ICDL bibliography is not an AMIRA collection.
+  const excludedSets = new Set(config.excludedItemSetIds);
+  raw.item_sets = itemSetsRaw.filter((item) => !excludedSets.has(oid(item)));
+  log(`crawled item_sets: ${raw.item_sets.length}${excludedSets.size ? ` (${itemSetsRaw.length - raw.item_sets.length} excluded)` : ""}`);
 
   // Media live on their own endpoint too: one paginated pass (~17 pages) gives
   // every file's MIME type and URLs, joined to its owner below. Per-item media
@@ -262,10 +265,11 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
     chronicles: visible(raw.chronicles, (it) => ({ ...transformChronicle(it, ctx), media: mediaOf(oid(it)) })),
   };
   if (droppedPrivate) log(`public mode: dropped ${droppedPrivate} private resource(s) the API returned`);
-  // Curator mode: every private item, inside the crawled corpora or not, so a
-  // link to any of them is classified (src/tools/curator.ts). Inside the window.
+  // Curator mode: every private item of the AMIRA site, inside the crawled
+  // corpora or not, so a link to any of them is classified (src/tools/curator.ts).
+  // Scoped to the site so no other site's private records are listed. Inside the window.
   const privateItemIds = access === "curator"
-    ? (await crawlItems(fetchBase, "is_public=0", signal)).items.map(oid).sort((a, b) => a - b) : undefined;
+    ? (await crawlItems(fetchBase, `is_public=0&site_id=${config.siteId}`, signal)).items.map(oid).sort((a, b) => a - b) : undefined;
 
   const probe = await probeRemote(fetchBase, signal);
   if (access === "curator") await probeCuratorAuth(fetchBase, signal);
@@ -281,7 +285,7 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
     apiBase,
     access,
     ...(privateItemIds ? { privateItemIds } : {}),
-    // Compare like with like: the runtime probe covers ALL items, including
+    // Compare like with like: the runtime probe covers ALL items of the site, including
     // authorities outside the crawled corpora. A corpus-only max would cause
     // repeated full crawls whenever such an authority was modified last.
     maxModified: probe.maxModified,

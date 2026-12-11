@@ -5,6 +5,18 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+- **The ICDL bibliography stays out of the snapshot.** It moves to a
+  separate site on the AMIRA instance (MongoDB2OmekaS issue 50). The item
+  corpora were already crawled by template or set; the three instance-wide
+  reads are now scoped. The freshness probe counts the AMIRA site's items
+  (`site_id`, from the new `AMIRA_SITE_ID`, default 1) instead of every item
+  on the instance, so the first refresh after upgrading recrawls once.
+  Curator mode's private-item crawl adds the same `site_id`. Item sets
+  listed in the new `AMIRA_EXCLUDE_ITEM_SET_IDS` are still counted against
+  the probe but never enter the `item_sets` corpus or `list_collections`.
+
 ## 1.45.0 — 2026-12-09
 
 No changes to tools, responses or data handling.
