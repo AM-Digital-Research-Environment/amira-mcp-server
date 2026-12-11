@@ -429,7 +429,7 @@ async function assertRefusedByProbe(mark) {
   assert.equal(lib.refreshStatus().blocked, true);
   assert.equal(lib.refreshStatus().error_class, "omeka_auth_refused");
   assert.deepEqual(crawlsSince(mark), [], "no corpus is crawled with a key the probe did not accept");
-  assert.ok(stub.requests.slice(mark).some((r) => r.startsWith("/api/items?is_public=0&per_page=1&key_identity=")), "the probe ran");
+  assert.ok(stub.requests.slice(mark).some((r) => r.startsWith("/api/items?is_public=0&site_id=1&per_page=1&key_identity=")), "the probe ran");
   assert.ok(logs.some((l) => /Omeka key not accepted or lacks view-all: dropped the in-memory snapshot and wiped the curator cache/.test(l)));
   const refused = await raw("search_research_items", {});
   assert.equal(refused.isError, true);

@@ -13,26 +13,39 @@ export function normalizeApiBase(base: string): string {
 
 export type AccessMode = "public" | "curator";
 
+export const DEFAULT_SITE_ID = 1;
+
 /**
- * The cache partition of one Omeka instance and access mode. A public partition
- * hashes the API base alone, as before curator mode, so existing caches stay
- * valid; a curator partition hashes the access mode in as well, so the two can
- * never share a directory even under one AMIRA_CACHE_DIR.
+ * The cache partition of one Omeka instance, access mode and site. A public
+ * partition for the default site (1) hashes the API base alone, and a curator
+ * partition for site 1 hashes `[apiBase, access]`, so existing AMIRA caches
+ * stay valid; any other `AMIRA_SITE_ID` hashes the site id in as well so two
+ * sites on one Omeka instance never overwrite each other's cache.
  */
-export function snapshotCacheDir(root: string, apiBase: string, access: AccessMode = "public"): string {
-  const key = access === "public" ? normalizeApiBase(apiBase) : JSON.stringify([normalizeApiBase(apiBase), access]);
+export function snapshotCacheDir(root: string, apiBase: string, access: AccessMode = "public", siteId = DEFAULT_SITE_ID): string {
+  const base = normalizeApiBase(apiBase);
+  const key = siteId !== DEFAULT_SITE_ID
+    ? JSON.stringify([base, access, siteId])
+    : access === "public" ? base : JSON.stringify([base, access]);
   return path.join(root, createHash("sha256").update(key).digest("hex").slice(0, 24));
 }
 
 /** The access mode a snapshot was crawled in (older snapshots predate the field and are public). */
 export const snapshotAccess = (manifest: SnapshotManifest): AccessMode => manifest.access === "curator" ? "curator" : "public";
 
-export function assertSnapshotSource(manifest: SnapshotManifest, apiBase: string, access: AccessMode = "public"): void {
+/** The Omeka site id a snapshot was crawled for (older snapshots predate the field and are site 1). */
+export const snapshotSiteId = (manifest: SnapshotManifest): number =>
+  (typeof manifest.siteId === "number" && Number.isSafeInteger(manifest.siteId) && manifest.siteId > 0 ? manifest.siteId : DEFAULT_SITE_ID);
+
+export function assertSnapshotSource(manifest: SnapshotManifest, apiBase: string, access: AccessMode = "public", siteId = DEFAULT_SITE_ID): void {
   if (normalizeApiBase(manifest.apiBase) !== normalizeApiBase(apiBase)) {
     throw new Error("Snapshot belongs to a different Omeka instance; configure AMIRA_SITE_BASE and AMIRA_DATA_DIR together");
   }
   if (snapshotAccess(manifest) !== access) {
     throw new Error(`Snapshot was crawled in ${snapshotAccess(manifest)} mode; a ${access}-mode server refuses it`);
+  }
+  if (snapshotSiteId(manifest) !== siteId) {
+    throw new Error(`Snapshot was crawled for site ${snapshotSiteId(manifest)}; this server is configured for site ${siteId} (AMIRA_SITE_ID)`);
   }
   if (!Number.isFinite(Date.parse(manifest.fetchedAt))) throw new Error("Invalid snapshot timestamp");
 }
@@ -41,8 +54,9 @@ export function snapshotId(manifest: SnapshotManifest): string {
   // The corpus-vector release names the semantic space a neighbour list came
   // from (#12). Appended only when present, so older snapshot ids are unchanged.
   const space = manifest.semanticNeighbours ? [manifest.semanticNeighbours.tag, manifest.semanticNeighbours.model] : [];
-  // Likewise the access mode, only for curator snapshots: public ids are unchanged.
+  // Likewise the access mode and non-default site id: public site-1 ids are unchanged.
   const access = snapshotAccess(manifest) === "curator" ? ["curator"] : [];
+  const site = snapshotSiteId(manifest) !== DEFAULT_SITE_ID ? [`site:${snapshotSiteId(manifest)}`] : [];
   return createHash("sha256").update(JSON.stringify([normalizeApiBase(manifest.apiBase), manifest.fetchedAt,
-    manifest.maxModified, manifest.counts, ...space, ...access])).digest("hex").slice(0, 24);
+    manifest.maxModified, manifest.counts, ...space, ...access, ...site])).digest("hex").slice(0, 24);
 }

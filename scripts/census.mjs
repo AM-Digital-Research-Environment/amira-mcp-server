@@ -20,6 +20,7 @@ const CACHE = path.join(ROOT, ".census-cache");
 const REPORT = path.join(__dirname, "census-report.json");
 
 const SITE_BASE = (process.env.AMIRA_SITE_BASE || "https://data.africamultiple.uni-bayreuth.de").replace(/\/+$/, "");
+const SITE_ID = /^[1-9]\d*$/.test(process.env.AMIRA_SITE_ID?.trim() ?? "") ? Number(process.env.AMIRA_SITE_ID.trim()) : 1;
 const API = `${SITE_BASE}/api`;
 const FRESH = process.argv.includes("--fresh");
 const PER_PAGE = 100;
@@ -81,7 +82,8 @@ async function cached(name, fetcher) {
 
 /** Crawl all pages of one target, with light concurrency across pages. */
 async function crawl(target) {
-  const query = target.rt != null ? `resource_template_id=${target.rt}` : `item_set_id=${target.set}`;
+  const baseQuery = target.rt != null ? `resource_template_id=${target.rt}` : `item_set_id=${target.set}`;
+  const query = `${baseQuery}&site_id=${SITE_ID}`;
   const first = await cached(`${target.key}-meta`, async () => {
     const { body, total } = await fetchJSON(`${API}/items?${query}&per_page=${PER_PAGE}&page=1`, { withHeaders: true });
     return { total, page1: body };

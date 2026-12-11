@@ -619,9 +619,9 @@ rather than given an invented label. Group ids are renumbered per build
 | `AMIRA_CACHE_DIR` | Refreshed-data cache directory | `~/.amira-mcp/cache` | Where refreshed snapshots are stored |
 | `AMIRA_SITE_BASE` | Site base URL (advanced) | `https://data.africamultiple.uni-bayreuth.de` | Base for citations + refresh (`AMIRA_DASHBOARD_BASE` is honoured with a deprecation warning) |
 | `AMIRA_API_BASE` | — | `AMIRA_SITE_BASE/api` | Where the crawl and refresh fetch the API from: the full API URL including `/api`, e.g. `http://web/api` beside Omeka. Links still use `AMIRA_SITE_BASE`; URLs Omeka builds from the internal host are rewritten to it, and the snapshot identity stays the public API. Must be an absolute http(s) URL, or the server refuses to start |
-| `AMIRA_SITE_SLUG` | — | `amira` | Omeka site slug used in `amira_url` |
-| `AMIRA_SITE_ID` | — | `1` | Omeka id of the AMIRA site. The freshness probe counts its items, and curator mode lists only its private items, so another site on the instance (the ICDL bibliography) neither triggers a recrawl nor leaks |
-| `AMIRA_EXCLUDE_ITEM_SET_IDS` | — | `51693,51694` | Comma-separated item-set ids of other sites, left out of the `item_sets` corpus and `list_collections`. The default is AMIRA's two ICDL sets (*ICDL Bibliographic Database*, *GDO Roundtables and Symposia*); `0` excludes nothing |
+| `AMIRA_SITE_SLUG` | — | `amira` | Omeka site slug used in `amira_url`, `amira://dataset` and overview metadata (validated at startup) |
+| `AMIRA_SITE_ID` | — | `1` | Omeka id of the target site (validated at startup). Every item corpus, item-set, media, freshness-probe and curator read is scoped to it, and non-default sites get an isolated snapshot cache partition, so other sites on the instance (e.g. ICDL) neither trigger recrawls nor leak |
+| `AMIRA_EXCLUDE_ITEM_SET_IDS` | — | empty | Optional comma-separated item-set ids within the site to leave out of the `item_sets` corpus and `list_collections` (`0` or `none` excludes nothing) |
 | `AMIRA_DATA_DIR` | — | bundled `data/` | Override the bundled snapshot path (dev) |
 | `AMIRA_ENRICHMENT_BASE` | — | — | **Tests only**: fetch the full-text map and the corpus-vector releases from `<base>/raw`, `<base>/api` and `<base>/download` instead of GitHub (no token is sent) |
 | `AMIRA_EXPOSURE` | — | `full` | **Benchmark experiments only**: restrict which metadata the tools expose (see below) |
@@ -640,7 +640,7 @@ rather than given an invented label. Group ids are renumbered per build
 | `AMIRA_OMEKA_KEY_FILE` | — | unset | Curator mode only: file with the Omeka service key (`key_identity`, `key_credential`). A public server refuses to start with it |
 | `AMIRA_MCP_TOKENS_FILE` | — | unset | Curator mode only: personal tokens, one `name sha256hex` line per curator, re-read every 2 s. Replaces `AMIRA_MCP_BEARER_TOKEN`, which curator mode refuses |
 | `AMIRA_CURATOR_RETRY_SECONDS` | — | `60` | Curator mode only: first timer-driven retry after a transient failure leaves no data (the first crawl failed); doubles up to five minutes |
-| `AMIRA_CURATOR_AUTH_PROBE` | — | `items?is_public=0&per_page=1` | Curator mode only: the keyed request that must return a non-empty array (proof that the key is accepted and has view-all) before any crawl or refresh |
+| `AMIRA_CURATOR_AUTH_PROBE` | — | `items?is_public=0&site_id=<AMIRA_SITE_ID>&per_page=1` | Curator mode only: the keyed request that must return a non-empty array (proof that the key is accepted and has view-all) before any crawl or refresh |
 | `AMIRA_CURATOR_TOKEN` | Curator token | unset | stdio / `.mcpb` only: relay to the curator server with this personal token instead of serving the bundled snapshot (see [Curator access in Claude Desktop](#curator-access-in-claude-desktop)). Empty means public mode. Refused with `AMIRA_ACCESS=curator` and by the HTTP server |
 | `AMIRA_CURATOR_URL` | Curator server URL (advanced) | `https://data.africamultiple.uni-bayreuth.de/curator/mcp` | The endpoint the relay forwards to. Must be `https://` (`http://` only for `localhost` / `127.0.0.1` / `[::1]`) |
 | `AMIRA_CURATOR_RELAY_TIMEOUT_SECONDS` | — | `300` | stdio relay only: how long to wait for the curator server to answer one request before the relay reports it as unreachable |

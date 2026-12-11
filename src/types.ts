@@ -462,16 +462,20 @@ export interface SnapshotManifest {
   schemaVersion: number;
   fetchedAt: string;
   apiBase: string;
+  /** Omeka site id the snapshot was crawled for (`AMIRA_SITE_ID`). Absent in
+   * snapshots written before 1.47.0, which are site 1. */
+  siteId?: number;
   /** Access mode of the crawl that wrote the snapshot (#26). Absent in snapshots
    * written before curator mode, which are public. Each mode refuses the other's. */
   access?: "public" | "curator";
-  /** Curator mode only: the id of every private item on the instance, crawled
+  /** Curator mode only: the id of every private item on the target site, crawled
    * corpus or not (format authorities, AI-model items, …), so any linked record
    * can be classified public or private (src/tools/curator.ts). Never served. */
   privateItemIds?: number[];
-  /** Global /api/items max o:modified (same scope as the freshness probe). */
+  /** Site-scoped /api/items max o:modified (same scope as the freshness probe). */
   maxModified: string | null;
-  /** Unfiltered /api/items total at crawl time (freshness probe pair, D11). */
+  /** Site-scoped /api/items total at crawl time (freshness probe pair, D11; field
+   * name kept for snapshot-manifest compatibility). */
   totalItemsOnInstance: number | null;
   /** Optional v4 freshness signal for collections, absent in older bundles. */
   itemSetsSignature?: string;

@@ -425,6 +425,12 @@ export function accessConfigErrors(entry: EntryPoint, cfg: typeof config = confi
   } catch (err) {
     errors.push((err as Error).message);
   }
+  if (cfg.siteIdSetting !== null && !/^[1-9]\d*$/.test(cfg.siteIdSetting.trim())) {
+    errors.push(`AMIRA_SITE_ID must be a positive integer (got ${JSON.stringify(cfg.siteIdSetting.slice(0, 40))})`);
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(cfg.siteSlug)) {
+    errors.push(`AMIRA_SITE_SLUG must be a valid Omeka site slug without slashes or whitespace (got ${JSON.stringify(cfg.siteSlug.slice(0, 40))})`);
+  }
   if (cfg.apiBaseSetting !== null) {
     try {
       normalizeApiBase(cfg.apiBaseSetting);
@@ -486,7 +492,7 @@ export function accessConfigErrors(entry: EntryPoint, cfg: typeof config = confi
   // A list endpoint: the probe must return a non-empty array, which a single
   // resource (`items/123`) never does, so such a setting would block forever.
   if (!/^[a-z_]+(\?[^\s#]*)?$/.test(cfg.curatorAuthProbe) || /key_(identity|credential)/i.test(cfg.curatorAuthProbe)) {
-    errors.push("AMIRA_CURATOR_AUTH_PROBE must be an API list path relative to the API base, such as items?is_public=0&per_page=1, " +
+    errors.push("AMIRA_CURATOR_AUTH_PROBE must be an API list path relative to the API base, such as items?is_public=0&site_id=1&per_page=1, " +
       "without a resource id or key parameters");
   }
   if (!cfg.cacheDirConfigured) {

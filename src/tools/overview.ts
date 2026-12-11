@@ -98,7 +98,7 @@ export function registerOverviewTools(server: Server, tools: ToolMap): void {
           note: config.access === "curator"
             ? "Curator mode: an authenticated snapshot of the Omeka S API, including private records and private values; " +
               "the server contacts no database. Loaded from the curator cache."
-            : "Data is a snapshot of the public Omeka S API (site 'amira'); the server contacts no database. " +
+            : `Data is a snapshot of the public Omeka S API (site '${config.siteSlug}'); the server contacts no database. ` +
               (store.source === "cache" ? "Loaded from a refreshed local cache." : "Loaded from the bundled snapshot."),
         },
       };

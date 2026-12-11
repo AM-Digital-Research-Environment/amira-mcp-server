@@ -83,7 +83,7 @@ export async function stopBackgroundRefresh(): Promise<void> {
 }
 
 export function cacheSnapshotDir(): string {
-  return snapshotCacheDir(config.cacheDir, config.apiBase, config.access);
+  return snapshotCacheDir(config.cacheDir, config.apiBase, config.access, config.siteId);
 }
 
 // --- curator mode (#26) ---------------------------------------------------------
@@ -217,7 +217,7 @@ async function curatorCrawl(signal: AbortSignal): Promise<CrawlOutput> {
   signal.throwIfAborted();
   carryServedEnrichments(out);
   const published = (await writeSnapshotAtomic(cacheSnapshotDir(), out, signal)) ?? await loadSnapshot(cacheSnapshotDir());
-  assertSnapshotSource(published.manifest, config.apiBase, "curator");
+  assertSnapshotSource(published.manifest, config.apiBase, "curator", config.siteId);
   return published;
 }
 
@@ -226,7 +226,7 @@ interface Loaded { source: "bundled" | "cache"; out: CrawlOutput }
 async function tryLoad(dir: string, source: "bundled" | "cache"): Promise<Loaded | null> {
   try {
     const out = await loadSnapshot(dir);
-    assertSnapshotSource(out.manifest, config.apiBase, config.access);
+    assertSnapshotSource(out.manifest, config.apiBase, config.access, config.siteId);
     return { source, out: config.access === "public" ? publicOnly(out, source) : out };
   } catch (err) {
     if (source === "bundled" || config.access === "curator") {
@@ -490,7 +490,7 @@ async function backgroundRefresh(): Promise<void> {
       // The writer returns what it verified; only when another process published
       // a newer generation first is the served snapshot read back from disk.
       published = (await writeSnapshotAtomic(cacheSnapshotDir(), out, signal)) ?? await loadSnapshot(cacheSnapshotDir());
-      assertSnapshotSource(published.manifest, config.apiBase, config.access);
+      assertSnapshotSource(published.manifest, config.apiBase, config.access, config.siteId);
       published = publicOnly(published, "refreshed");
     }
     signal.throwIfAborted();

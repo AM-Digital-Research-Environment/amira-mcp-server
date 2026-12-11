@@ -151,11 +151,10 @@ function parseIdList(raw: string | undefined): number[] {
   return [...new Set(ids)].sort((a, b) => a - b);
 }
 
-/** AMIRA's item sets that belong to the separate ICDL site (/s/icdl; MongoDB2OmekaS
- * issue 50): 51693 "ICDL Bibliographic Database", 51694 "GDO Roundtables and
- * Symposia". Left out of the `item_sets` corpus unless AMIRA_EXCLUDE_ITEM_SET_IDS
- * says otherwise. */
-export const DEFAULT_EXCLUDED_ITEM_SET_IDS: readonly number[] = [51693, 51694];
+/** Item-set ids excluded from `item_sets` by default. Empty now that `/api/item_sets`
+ * is scoped to `AMIRA_SITE_ID` (other sites' sets are never returned); keep
+ * `AMIRA_EXCLUDE_ITEM_SET_IDS` for optional exclusions within the same site. */
+export const DEFAULT_EXCLUDED_ITEM_SET_IDS: readonly number[] = [];
 
 /** The hosted curator endpoint the .mcpb relay forwards to by default (#26). */
 export const DEFAULT_CURATOR_URL = "https://data.africamultiple.uni-bayreuth.de/curator/mcp";
@@ -167,7 +166,8 @@ export const DEFAULT_CURATOR_URL = "https://data.africamultiple.uni-bayreuth.de/
 export function loadConfig(env: Env) {
   const siteBase = resolveSiteBase(env);
   /** Omeka S site slug — item pages live at `<base>/s/<slug>/item/<o:id>`. */
-  const siteSlug = envValue("AMIRA_SITE_SLUG", env) ?? "amira";
+  const siteSlugSetting = envValue("AMIRA_SITE_SLUG", env) ?? null;
+  const siteSlug = siteSlugSetting ?? "amira";
   /** Public REST API root: the instance's identity (snapshot manifest, cache
    * partition) and the API named in output. Fetches go to the fetch base. */
   const apiBase = `${siteBase}/api`;
@@ -189,14 +189,14 @@ export function loadConfig(env: Env) {
    * the entry points can refuse it; until then the server behaves as public.
    */
   const accessSetting = envValue("AMIRA_ACCESS", env)?.toLowerCase() ?? "public";
-  /** Omeka id of the AMIRA site (AMIRA_SITE_ID, default 1): instance-wide reads
-   * (the freshness probe, the curator's private-item crawl) are scoped to the
-   * items assigned to it, so another site of the instance (the ICDL
-   * bibliography, MongoDB2OmekaS issue 50) neither counts nor leaks. */
-  const siteId = parsePositiveInt(envValue("AMIRA_SITE_ID", env)) ?? 1;
-  /** Item sets of other sites, left out of the `item_sets` corpus
-   * (`list_collections`): AMIRA_EXCLUDE_ITEM_SET_IDS, comma-separated ids, or
-   * AMIRA's ICDL sets when unset; `0` (or `none`) excludes nothing. */
+  /** Omeka id of the target site (AMIRA_SITE_ID, default 1): every item,
+   * item-set, media, freshness-probe and curator read is scoped to it, so
+   * other sites on the instance (e.g. ICDL) neither count nor leak. */
+  const siteIdSetting = envValue("AMIRA_SITE_ID", env) ?? null;
+  const siteId = parsePositiveInt(siteIdSetting ?? undefined) ?? 1;
+  /** Optional item-set ids within the site to leave out of the `item_sets`
+   * corpus (`list_collections`): AMIRA_EXCLUDE_ITEM_SET_IDS, comma-separated
+   * ids; empty by default (`0` or `none` also excludes nothing). */
   const excludedRaw = envValue("AMIRA_EXCLUDE_ITEM_SET_IDS", env);
   const excludedItemSetIds = excludedRaw === undefined ? [...DEFAULT_EXCLUDED_ITEM_SET_IDS] : parseIdList(excludedRaw);
   const access: "public" | "curator" = accessSetting === "curator" ? "curator" : "public";
@@ -204,7 +204,9 @@ export function loadConfig(env: Env) {
   return {
     siteBase,
     siteSlug,
+    siteSlugSetting,
     siteId,
+    siteIdSetting,
     excludedItemSetIds,
     apiBase,
     /** The API base the crawl and refresh fetch from (AMIRA_API_BASE; default apiBase). */
@@ -267,7 +269,7 @@ export function loadConfig(env: Env) {
     /** Curator mode: the keyed request that must return a non-empty array before
      * any crawl or refresh, proving the key is accepted and has view-all (Omeka
      * answers an unknown key with anonymous data, not an error). Relative to the API base. */
-    curatorAuthProbe: envValue("AMIRA_CURATOR_AUTH_PROBE", env) ?? "items?is_public=0&per_page=1",
+    curatorAuthProbe: envValue("AMIRA_CURATOR_AUTH_PROBE", env) ?? `items?is_public=0&site_id=${siteId}&per_page=1`,
     /** Whether AMIRA_CACHE_DIR was set explicitly (curator mode requires it: point it at tmpfs).
      * AMIRA_DEFAULT_CACHE_DIR (the Docker image's /tmp/amira-cache) does not count. */
     cacheDirConfigured: envValue("AMIRA_CACHE_DIR", env) !== undefined,

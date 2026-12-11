@@ -5,6 +5,30 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## 1.47.0 — 2026-12-11
+
+- **Full site-allowlist isolation across every Omeka S read.** Every item
+  corpus crawl (`CORPUS_QUERIES`), `/api/item_sets` crawl and freshness probe,
+  `/api/media` crawl, curator authentication probe default
+  (`items?is_public=0&site_id=<AMIRA_SITE_ID>&per_page=1`) and `scripts/census.mjs`
+  now pass `site_id` (`AMIRA_SITE_ID`, default `1`). Future sub-sites on the
+  same Omeka S instance (whether autonomous like ICDL or reusing AMIRA
+  templates) neither trigger spurious recrawls nor leak items, item sets or
+  media into AMIRA snapshots.
+- **No more hard-coded ICDL item-set denylist.** Because `/api/item_sets` is
+  now natively scoped to `site_id`, `DEFAULT_EXCLUDED_ITEM_SET_IDS` is empty by
+  default; `AMIRA_EXCLUDE_ITEM_SET_IDS` remains available for optional
+  exclusions within the target site.
+- **Site-aware snapshot provenance and cache partitioning.** `SnapshotManifest`
+  now records `siteId` (older snapshots without it default to `1`),
+  `assertSnapshotSource()` refuses snapshots crawled for a different site, and
+  `snapshotCacheDir()` / `snapshotId()` partition non-default site IDs
+  separately while keeping existing site-1 cache directories compatible.
+- **`AMIRA_SITE_SLUG` and `AMIRA_SITE_ID` consistency and validation.**
+  `amira://dataset` (`url`) and `get_collection_overview` (`data_snapshot.note`)
+  now honour `AMIRA_SITE_SLUG` instead of hard-coding `amira`, and invalid
+  `AMIRA_SITE_ID` or `AMIRA_SITE_SLUG` values are refused at startup.
+
 ## 1.46.1 — 2026-12-11
 
 - **The ICDL item sets are excluded by default.** The ICDL import created

@@ -93,8 +93,9 @@ test("the curator snapshot lists every private item, crawled corpus or not", () 
   for (const id of [IDS.privateItem, IDS.privatePerson, IDS.privatePub, X.privateFormat, X.privateLanguage, X.privateDigitised]) {
     assert.ok(ids.includes(id), `${id} is listed`);
   }
-  // Scoped to the AMIRA site: another site's private records (ICDL) are never listed.
+  // Scoped to the AMIRA site: another site's private records (ICDL) are never listed or probed.
   assert.ok(stub.requests.some((r) => r.startsWith("/api/items?is_public=0&site_id=1&sort_by=id")), "the private crawl is scoped to site 1");
+  assert.ok(stub.requests.some((r) => r.startsWith("/api/items?is_public=0&site_id=1&per_page=1")), "the auth probe is scoped to site 1");
   for (const id of [IDS.publicItem, X.publicFormat, X.linkedItem]) assert.ok(!ids.includes(id), `${id} is public`);
 });
 

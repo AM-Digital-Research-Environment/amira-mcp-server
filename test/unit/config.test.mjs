@@ -125,18 +125,29 @@ test("loadConfig: an empty or all-placeholder environment resolves to the defaul
     assert.equal(c.cacheDirConfigured, false);
     assert.equal(c.curatorRelay, false);
     assert.equal(c.siteId, 1);
-    assert.deepEqual(c.excludedItemSetIds, [51693, 51694], "AMIRA's ICDL item sets by default");
+    assert.equal(c.siteIdSetting, null);
+    assert.equal(c.siteSlugSetting, null);
+    assert.deepEqual(c.excludedItemSetIds, [], "item_sets is scoped by site_id, so no hard-coded denylist is needed");
+    assert.equal(c.curatorAuthProbe, "items?is_public=0&site_id=1&per_page=1");
   }
 });
 
-test("loadConfig: the AMIRA site id and the excluded item sets", () => {
-  const c = lib.loadConfig({ AMIRA_SITE_ID: "3", AMIRA_EXCLUDE_ITEM_SET_IDS: " 812, 811 811,x,-4,0 " });
+test("loadConfig: the AMIRA site id, site slug and excluded item sets", () => {
+  const c = lib.loadConfig({ AMIRA_SITE_ID: "3", AMIRA_SITE_SLUG: "liberia", AMIRA_EXCLUDE_ITEM_SET_IDS: " 812, 811 811,x,-4,0 " });
   assert.equal(c.siteId, 3);
+  assert.equal(c.siteSlug, "liberia");
+  assert.equal(c.curatorAuthProbe, "items?is_public=0&site_id=3&per_page=1");
   assert.deepEqual(c.excludedItemSetIds, [811, 812], "deduplicated, sorted, junk ignored");
-  assert.equal(lib.loadConfig({ AMIRA_SITE_ID: "abc" }).siteId, 1, "an invalid site id falls back to 1");
+  assert.equal(lib.loadConfig({ AMIRA_SITE_ID: "abc" }).siteId, 1, "an invalid site id falls back to 1 in-process");
   assert.equal(lib.loadConfig({ AMIRA_SITE_ID: "0" }).siteId, 1);
   assert.deepEqual(lib.loadConfig({ AMIRA_EXCLUDE_ITEM_SET_IDS: "0" }).excludedItemSetIds, [], "0 excludes nothing");
   assert.deepEqual(lib.loadConfig({ AMIRA_EXCLUDE_ITEM_SET_IDS: "none" }).excludedItemSetIds, []);
+  // Invalid AMIRA_SITE_ID and AMIRA_SITE_SLUG are refused at startup.
+  assert.match(lib.accessConfigErrors("http", lib.loadConfig({ AMIRA_SITE_ID: "abc" })).join(" "), /AMIRA_SITE_ID must be a positive integer/);
+  assert.match(lib.accessConfigErrors("http", lib.loadConfig({ AMIRA_SITE_ID: "0" })).join(" "), /AMIRA_SITE_ID must be a positive integer/);
+  assert.match(lib.accessConfigErrors("http", lib.loadConfig({ AMIRA_SITE_SLUG: "bad/slug" })).join(" "), /AMIRA_SITE_SLUG must be a valid Omeka site slug/);
+  assert.match(lib.accessConfigErrors("http", lib.loadConfig({ AMIRA_SITE_SLUG: "a b" })).join(" "), /AMIRA_SITE_SLUG must be a valid Omeka site slug/);
+  assert.deepEqual(lib.accessConfigErrors("http", lib.loadConfig({ AMIRA_SITE_ID: "3", AMIRA_SITE_SLUG: "liberia-2.0" })), []);
 });
 
 test("loadConfig: real values are read from the environment given, not process.env", () => {

@@ -123,8 +123,9 @@ export interface CrawlOutput {
  * values (the anonymous API should not have sent any); curator mode keeps them,
  * marked `visibility: "private"` and grouped under `restricted`. */
 export async function crawlSnapshot(apiBase: string, log: (msg: string) => void = () => {}, signal?: AbortSignal,
-  opts: { semanticRelease?: string; access?: AccessMode; fetchBase?: string } = {}): Promise<CrawlOutput> {
+  opts: { semanticRelease?: string; access?: AccessMode; fetchBase?: string; siteId?: number } = {}): Promise<CrawlOutput> {
   const access = opts.access ?? config.access;
+  const siteId = opts.siteId ?? config.siteId;
   // `apiBase` is the instance's public identity, recorded in the manifest;
   // requests go to `fetchBase` (AMIRA_API_BASE), which may be internal.
   const fetchBase = opts.fetchBase ?? apiBase;
@@ -167,7 +168,7 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
   // Curator mode: the key must be accepted before the crawl, and still after it
   // (a key revoked mid-crawl would otherwise mix anonymous pages in).
   if (access === "curator") await probeCuratorAuth(fetchBase, signal);
-  const before = await probeRemote(fetchBase, signal);
+  const before = await probeRemote(fetchBase, signal, siteId);
   const labels = await fetchPropertyLabels(fetchBase, signal);
   const classTerms = new Map<number, string>();
   const ctx: TransformContext = {
@@ -178,34 +179,39 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
   const raw = {} as Record<CorpusName, OmekaItem[]>;
   for (const corpus of CORPORA) {
     if (corpus === "item_sets") continue;
-    const { items } = await crawlItems(fetchBase, CORPUS_QUERIES[corpus], signal);
+    const { items } = await crawlItems(fetchBase, `${CORPUS_QUERIES[corpus]}&site_id=${siteId}`, signal);
     raw[corpus] = items;
     log(`crawled ${corpus}: ${items.length}`);
   }
 
-  // Item sets (collections) live on their own endpoint.
+  // Item sets (collections) live on their own endpoint, scoped to this site.
   const itemSetsRaw: OmekaItem[] = [];
   for (let p = 1; ; p++) {
-    const { body } = await fetchJSON<OmekaItem[]>(`${fetchBase}/item_sets?sort_by=id&sort_order=asc&per_page=${PER_PAGE}&page=${p}`, signal);
+    const { body } = await fetchJSON<OmekaItem[]>(
+      `${fetchBase}/item_sets?site_id=${siteId}&sort_by=id&sort_order=asc&per_page=${PER_PAGE}&page=${p}`,
+      signal,
+    );
     itemSetsRaw.push(...body);
     if (body.length < PER_PAGE) break;
     await sleep(100, signal);
   }
   if (new Set(itemSetsRaw.map((item) => item["o:id"])).size !== itemSetsRaw.length ||
       itemSetsRaw.length !== before.totalItemSets) throw new Error("Item sets changed during the crawl");
-  // Item sets of another site (AMIRA_EXCLUDE_ITEM_SET_IDS) are counted against
-  // the probe above but never kept: the ICDL bibliography is not an AMIRA collection.
+  // Optional site-internal exclusions (AMIRA_EXCLUDE_ITEM_SET_IDS) are counted
+  // against the probe above but never kept in the item_sets corpus.
   const excludedSets = new Set(config.excludedItemSetIds);
   raw.item_sets = itemSetsRaw.filter((item) => !excludedSets.has(oid(item)));
   log(`crawled item_sets: ${raw.item_sets.length}${excludedSets.size ? ` (${itemSetsRaw.length - raw.item_sets.length} excluded)` : ""}`);
 
   // Media live on their own endpoint too: one paginated pass (~17 pages) gives
-  // every file's MIME type and URLs, joined to its owner below. Per-item media
-  // requests would cost one request per digitised item.
+  // every file's MIME type and URLs for items on this site, joined to its owner below.
   const mediaByOwner = new Map<number, MediaRec[]>();
   let mediaCount = 0;
   for (let p = 1; ; p++) {
-    const { body } = await fetchJSON<OmekaItem[]>(`${fetchBase}/media?sort_by=id&sort_order=asc&per_page=${PER_PAGE}&page=${p}`, signal);
+    const { body } = await fetchJSON<OmekaItem[]>(
+      `${fetchBase}/media?site_id=${siteId}&sort_by=id&sort_order=asc&per_page=${PER_PAGE}&page=${p}`,
+      signal,
+    );
     for (const raw of body) {
       const isPublic = raw["o:is_public"] !== false;
       if (access === "public" && !isPublic) {
@@ -269,9 +275,9 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
   // corpora or not, so a link to any of them is classified (src/tools/curator.ts).
   // Scoped to the site so no other site's private records are listed. Inside the window.
   const privateItemIds = access === "curator"
-    ? (await crawlItems(fetchBase, `is_public=0&site_id=${config.siteId}`, signal)).items.map(oid).sort((a, b) => a - b) : undefined;
+    ? (await crawlItems(fetchBase, `is_public=0&site_id=${siteId}`, signal)).items.map(oid).sort((a, b) => a - b) : undefined;
 
-  const probe = await probeRemote(fetchBase, signal);
+  const probe = await probeRemote(fetchBase, signal, siteId);
   if (access === "curator") await probeCuratorAuth(fetchBase, signal);
   if (before.maxModified !== probe.maxModified || before.totalItems !== probe.totalItems || before.itemSetsSignature !== probe.itemSetsSignature) {
     throw new Error("Omeka items changed during the crawl; keeping the previous snapshot. Retry after the upstream sync finishes.");
@@ -283,6 +289,7 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     fetchedAt: new Date().toISOString(),
     apiBase,
+    siteId,
     access,
     ...(privateItemIds ? { privateItemIds } : {}),
     // Compare like with like: the runtime probe covers ALL items of the site, including

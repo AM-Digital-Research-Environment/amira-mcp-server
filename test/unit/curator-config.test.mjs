@@ -238,7 +238,7 @@ test("a bogus key at first start: refused, no corpus crawled, no curator snapsho
   await server.waitForLog(/initial data load failed: curator snapshot unavailable: Omeka key not accepted or lacks view-all/);
   assert.equal((await waitForHealth(server.base, "unavailable")).status, 503);
   assert.deepEqual(filesUnder(cacheDir), [], "nothing was written");
-  assert.ok(stub.requests.some((r) => r.startsWith("/api/items?is_public=0&per_page=1&key_identity=")), "the probe ran");
+  assert.ok(stub.requests.some((r) => r.startsWith("/api/items?is_public=0&site_id=1&per_page=1&key_identity=")), "the probe ran");
   assert.ok(!stub.requests.some((r) => /resource_template_id=|item_set_id=/.test(r)), "no corpus was crawled");
   for (const secret of [IDENTITY, CREDENTIAL]) assert.ok(!server.logs().includes(secret));
 });

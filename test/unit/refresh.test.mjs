@@ -196,11 +196,14 @@ test("a stale probe triggers a crawl that is published to the cache and hot-swap
   assert.match(stderr, /snapshot stale \(local 2026-07-01T00:00:00\+00:00 < remote 2026-09-01T00:00:00\+00:00\)/);
   assert.match(stderr, /refreshed snapshot \(fetchedAt=.*, 1 research items\)/);
 
-  // Every corpus was crawled in id order, plus sets, media and property labels.
+  // Every corpus was crawled in id order, scoped to site 1, plus sets, media and property labels.
   const crawled = stub.requests.filter((r) => r.path === "/api/items" && r.params.get("sort_by") === "id");
   assert.deepEqual(crawled.map((r) => CORPUS_QUERIES.find((q) => { const [k, v] = q.split("="); return r.params.get(k) === v; })).sort(),
     [...CORPUS_QUERIES].sort());
+  assert.ok(crawled.every((r) => r.params.get("site_id") === "1"), "every corpus crawl is scoped to site 1");
   for (const p of ["/api/properties", "/api/media", "/api/item_sets"]) assert.ok(stub.paths().includes(p), p);
+  assert.ok(stub.requests.filter((r) => r.path === "/api/media" || r.path === "/api/item_sets").every((r) => r.params.get("site_id") === "1"),
+    "media and item_sets reads are scoped to site 1");
   // The probe ran before and after the crawl, plus the startup probe.
   assert.equal(stub.requests.filter((r) => r.path === "/api/items" && r.params.get("sort_by") === "modified").length, 3);
 
@@ -208,6 +211,7 @@ test("a stale probe triggers a crawl that is published to the cache and hot-swap
   assert.ok(await lib.readSnapshotPointer(cacheSnapshotDir), "an active generation pointer was written");
   const published = await lib.loadSnapshot(cacheSnapshotDir);
   assert.equal(published.manifest.maxModified, REMOTE_MODIFIED);
+  assert.equal(published.manifest.siteId, 1);
   assert.equal(published.manifest.totalItemsOnInstance, 3);
   assert.equal(published.manifest.itemSetsSignature, JSON.stringify([1, SETS_MODIFIED]));
   assert.equal(published.manifest.apiBase, stub.api);
@@ -329,11 +333,14 @@ test("probeRemote reads both freshness signals from a real HTTP API", async (t) 
   assert.deepEqual(await lib.probeRemote(stub.api), {
     maxModified: REMOTE_MODIFIED, totalItems: 42, totalItemSets: 1, itemSetsSignature: JSON.stringify([1, SETS_MODIFIED]),
   });
-  // The item probe counts the AMIRA site's items, not the whole instance.
+  // Both freshness probes scope to the target site, not the whole instance.
   const itemProbes = () => stub.requests.filter((r) => r.path === "/api/items" && r.params.get("sort_by") === "modified");
+  const setProbes = () => stub.requests.filter((r) => r.path === "/api/item_sets" && r.params.get("sort_by") === "modified");
   assert.deepEqual(itemProbes().map((r) => r.params.get("site_id")), ["1"]);
+  assert.deepEqual(setProbes().map((r) => r.params.get("site_id")), ["1"]);
   await lib.probeRemote(stub.api, undefined, 7);
   assert.equal(itemProbes().at(-1).params.get("site_id"), "7");
+  assert.equal(setProbes().at(-1).params.get("site_id"), "7");
   const failing = await startStub({ maxModified: REMOTE_MODIFIED, total: 42, fail: "/api/item_sets" });
   t.after(() => failing.close());
   await assert.rejects(lib.probeRemote(failing.api), /HTTP 404/);

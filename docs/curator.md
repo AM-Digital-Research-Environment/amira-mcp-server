@@ -193,7 +193,7 @@ is in place, and prints every reason (never a secret).
 | `AMIRA_CURATOR_MAX_STALE_HOURS` | no | Default `24`. Data not confirmed by Omeka for longer than this is refused |
 | `AMIRA_REFRESH_INTERVAL_HOURS` | no | Default `1` in curator mode (`24` in public mode). Must be greater than 0 and less than the staleness limit |
 | `AMIRA_CURATOR_RETRY_SECONDS` | no | Default `60`. First retry after a transient failure leaves no data; it doubles up to five minutes |
-| `AMIRA_CURATOR_AUTH_PROBE` | no | Default `items?is_public=0&per_page=1`. The keyed list request (relative to the API base, no resource id such as `items/123`) that must return a non-empty array before any crawl or refresh; see below |
+| `AMIRA_CURATOR_AUTH_PROBE` | no | Default `items?is_public=0&site_id=<AMIRA_SITE_ID>&per_page=1`. The keyed list request (relative to the API base, no resource id such as `items/123`) that must return a non-empty array before any crawl or refresh; see below |
 
 **The cache directory and the Docker image.** The image caches the public
 snapshot under `/tmp/amira-cache` through `AMIRA_DEFAULT_CACHE_DIR`, which is a
@@ -253,7 +253,7 @@ public-only snapshot and label it curator. So before every crawl and every
 refresh (and after each crawl, in case the key was revoked during it), and
 before trusting a cached snapshot older than the refresh interval, the server
 sends one keyed **authentication probe**, `AMIRA_CURATOR_AUTH_PROBE` (default
-`items?is_public=0&per_page=1`). It must return a non-empty array with no
+`items?is_public=0&site_id=<AMIRA_SITE_ID>&per_page=1`). It must return a non-empty array with no
 public record in it, which only a key with `view-all` gets as long as private
 items exist (the *Of Art Worlds* items, the retired authority duplicates).
 Anything else fails closed, exactly like a 401/403: see "Key not accepted"

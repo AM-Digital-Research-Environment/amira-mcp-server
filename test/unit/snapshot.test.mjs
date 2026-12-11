@@ -100,7 +100,12 @@ test("freshness signature includes authorities outside the selected corpora", as
   const requests = mockCrawl(t);
   const out = await crawlSnapshot("https://example.test/api");
   assert.equal(out.manifest.maxModified, "2026-09-09T00:00:00+00:00");
+  assert.equal(out.manifest.siteId, 1);
   assert.equal(isStale(out.manifest, { maxModified: out.manifest.maxModified, totalItems: 999 }), false);
+  const itemRequests = requests.filter((u) => u.pathname.endsWith("/items"));
+  assert.ok(itemRequests.every((u) => u.searchParams.get("site_id") === "1"), "every /items request carries site_id");
+  assert.ok(requests.filter((u) => u.pathname.endsWith("/item_sets") || u.pathname.endsWith("/media"))
+    .every((u) => u.searchParams.get("site_id") === "1"), "every /item_sets and /media request carries site_id");
   assert.ok(requests.filter((u) => u.searchParams.has("page") && u.pathname.endsWith("items"))
     .every((u) => u.searchParams.get("sort_by") === "id" && u.searchParams.get("sort_order") === "asc"));
   assert.ok(requests.some((u) => u.searchParams.get("item_set_id") === "29918" && !u.searchParams.has("resource_template_id")));
@@ -200,12 +205,19 @@ test("isStale: only a newer remote signal (either of the D11 pair) triggers", ()
   assert.equal(isStale({ ...local, maxModified: null }, { maxModified: "2026-01-01T00:00:00+00:00", totalItems: local.totalItemsOnInstance }), true, "local without signal defers to remote");
 });
 
-test("snapshot provenance isolates overlapping IDs from different Omeka installations", () => {
+test("snapshot provenance isolates overlapping IDs across instances and sites", () => {
   const manifest = buildFixture(SNAPSHOT_SCHEMA_VERSION).manifest;
   assert.doesNotThrow(() => assertSnapshotSource(manifest, `${manifest.apiBase}/`));
+  assert.doesNotThrow(() => assertSnapshotSource(manifest, manifest.apiBase, "public", 1), "manifests without siteId default to site 1");
   assert.throws(() => assertSnapshotSource(manifest, "https://another.example/api"), /different Omeka instance/);
+  assert.throws(() => assertSnapshotSource(manifest, manifest.apiBase, "public", 3), /crawled for site 1.*site 3/);
+  assert.throws(() => assertSnapshotSource({ ...manifest, siteId: 3 }, manifest.apiBase, "public", 1), /crawled for site 3.*site 1/);
+  assert.doesNotThrow(() => assertSnapshotSource({ ...manifest, siteId: 3 }, manifest.apiBase, "public", 3));
   assert.notEqual(snapshotCacheDir("cache", manifest.apiBase), snapshotCacheDir("cache", "https://another.example/api"));
   assert.notEqual(snapshotCacheDir("cache", "https://example.test/a/api"), snapshotCacheDir("cache", "https://example.test/b/api"));
+  assert.equal(snapshotCacheDir("cache", manifest.apiBase), snapshotCacheDir("cache", manifest.apiBase, "public", 1));
+  assert.notEqual(snapshotCacheDir("cache", manifest.apiBase, "public", 1), snapshotCacheDir("cache", manifest.apiBase, "public", 3));
+  assert.notEqual(snapshotCacheDir("cache", manifest.apiBase, "curator", 1), snapshotCacheDir("cache", manifest.apiBase, "curator", 3));
 });
 
 test("failed promotion leaves the prior generation readable, and concurrent writers serialize", async (t) => {

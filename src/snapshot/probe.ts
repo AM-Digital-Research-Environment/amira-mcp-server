@@ -14,7 +14,7 @@ export const KEY_NOT_ACCEPTED = "Omeka key not accepted or lacks view-all";
  * Curator mode: prove the service key is accepted and can see private
  * resources. Omeka answers an unknown, revoked or mistyped key with the
  * anonymous data (HTTP 200), never an error, so a crawl alone cannot tell; the
- * probe (AMIRA_CURATOR_AUTH_PROBE, by default `items?is_public=0&per_page=1`)
+ * probe (AMIRA_CURATOR_AUTH_PROBE, by default `items?is_public=0&site_id=<id>&per_page=1`)
  * must return a non-empty array, and no element marked public (that would mean
  * the filter was ignored). Anything else fails closed, flagged `omekaAuth`
  * like a 401/403, so the caller drops the private data (src/storeLifecycle.ts).
@@ -41,7 +41,7 @@ export async function probeRemote(apiBase: string, signal?: AbortSignal, siteId 
   if (!Array.isArray(body) || !Number.isSafeInteger(total) || total < 0 || (total > 0 && !body[0])) {
     throw new Error("Omeka freshness probe returned an invalid item list or total-results header");
   }
-  const sets = await fetchJSON<OmekaItem[]>(`${apiBase}/item_sets?sort_by=modified&sort_order=desc&per_page=1`, signal);
+  const sets = await fetchJSON<OmekaItem[]>(`${apiBase}/item_sets?site_id=${siteId}&sort_by=modified&sort_order=desc&per_page=1`, signal);
   if (!Array.isArray(sets.body) || !Number.isSafeInteger(sets.total) || sets.total < 0 || (sets.total > 0 && !sets.body[0])) {
     throw new Error("Omeka item-set freshness probe returned an invalid item list or total-results header");
   }
