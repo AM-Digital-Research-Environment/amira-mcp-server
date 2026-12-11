@@ -5,7 +5,7 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## Unreleased
+## 1.46.0 — 2026-12-11
 
 - **The ICDL bibliography stays out of the snapshot.** It moves to a
   separate site on the AMIRA instance (MongoDB2OmekaS issue 50). The item
