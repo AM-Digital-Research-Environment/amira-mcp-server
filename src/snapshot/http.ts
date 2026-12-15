@@ -60,7 +60,20 @@ function keySafeError(err: unknown): Error {
   return Object.assign(safe, e?.status !== undefined ? { status: e.status } : {}, e?.omekaAuth ? { omekaAuth: true } : {});
 }
 
+/** Answers from a proxy whose upstream is restarting (a deploy recreating the
+ * Omeka containers takes a minute or two). */
+const UNAVAILABLE_STATUSES = [502, 503, 504];
+/** Connection failures that mean "nothing listening right now", not a bad address
+ * (ENOTFOUND and TLS errors stay on the short limit). */
+const UNAVAILABLE_CODES = ["ECONNREFUSED", "ECONNRESET", "EPIPE", "UND_ERR_SOCKET"];
+const MAX_BACKOFF_MS = 15_000;
+
 /** GET with bounded retries on transient failures; `read` consumes the body inside the retry.
+ *
+ * Every transient failure is retried at least four times. While the API looks
+ * down for a restart (UNAVAILABLE_*), retries go on until
+ * AMIRA_FETCH_UNAVAILABLE_SECONDS (default 120) have passed since the first
+ * attempt, with backoff capped at 15 s, so a crawl outlives a redeploy.
  *
  * In curator mode a request to the Omeka API carries the service key, added
  * here and only here: `url` (and every message built from it) stays key-free.
@@ -69,6 +82,7 @@ function keySafeError(err: unknown): Error {
 export async function fetchRetrying<T>(url: string, read: (res: Response) => Promise<T>,
   opts: { signal?: AbortSignal; timeoutMs?: number; headers?: Record<string, string> } = {}): Promise<T> {
   const { signal, timeoutMs = 30000 } = opts;
+  const deadline = Date.now() + config.fetchUnavailableSeconds * 1000;
   for (let attempt = 1; ; attempt++) {
     signal?.throwIfAborted();
     let retryAfter = 0;
@@ -99,10 +113,13 @@ export async function fetchRetrying<T>(url: string, read: (res: Response) => Pro
     } catch (err) {
       signal?.throwIfAborted();
       const status = (err as { status?: number }).status;
-      const transient = status ? [408, 429, 500, 502, 503, 504].includes(status)
+      const transient = status ? [408, 429, 500, ...UNAVAILABLE_STATUSES].includes(status)
         : err instanceof TypeError || (err as Error).name === "TimeoutError";
-      if (!transient || attempt >= 4) throw keyed ? keySafeError(err) : err;
-      await sleep(Math.min(30_000, Math.max(retryAfter || 0, 600 * 2 ** (attempt - 1) + Math.random() * 300)), signal);
+      const unavailable = status ? UNAVAILABLE_STATUSES.includes(status)
+        : err instanceof TypeError && UNAVAILABLE_CODES.includes(String((err.cause as { code?: unknown })?.code));
+      if (!transient || (attempt >= 4 && !(unavailable && Date.now() < deadline))) throw keyed ? keySafeError(err) : err;
+      const backoff = Math.min(MAX_BACKOFF_MS, 600 * 2 ** (attempt - 1)) + Math.random() * 300;
+      await sleep(Math.min(30_000, Math.max(retryAfter || 0, backoff)), signal);
     }
   }
 }
