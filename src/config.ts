@@ -223,6 +223,10 @@ export function loadConfig(env: Env) {
     refreshIntervalHours: nonNegative("AMIRA_REFRESH_INTERVAL_HOURS", access === "curator" ? 1 : 24, env),
     /** Refresh vocabularies even when item timestamps do not change (minimum one hour). */
     fullRefreshHours: Math.max(1, nonNegative("AMIRA_FULL_REFRESH_HOURS", 168, env)),
+    /** How long (seconds) a snapshot fetch keeps retrying while the API looks
+     * down for a restart: 502/503/504 or a refused/reset connection. Other
+     * transient failures keep the four-attempt limit. 0 = four attempts for all. */
+    fetchUnavailableSeconds: nonNegative("AMIRA_FETCH_UNAVAILABLE_SECONDS", 120, env),
     /** Corpus-vector release for semantic neighbours (src/semantic.ts): "latest"
      * (default), "off", or a pinned tag such as semantic-embeddings-v1-35. */
     semanticRelease: envValue("AMIRA_SEMANTIC_RELEASE", env) ?? "latest",

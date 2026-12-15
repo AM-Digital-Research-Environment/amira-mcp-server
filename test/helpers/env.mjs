@@ -85,8 +85,9 @@ export function sanitizedEnv(source = process.env) {
 /**
  * Make THIS process hermetic before server/lib.js is imported:
  *  - deletes every AMIRA_* variable plus PORT and HOST;
- *  - sets AMIRA_LIVE_REFRESH=0 (never crawl) and AMIRA_CACHE_DIR to a fresh
- *    temp dir (never read or write ~/.amira-mcp/cache);
+ *  - sets AMIRA_LIVE_REFRESH=0 (never crawl), AMIRA_FETCH_UNAVAILABLE_SECONDS=0
+ *    (a stubbed 502 fails after four quick attempts, not two minutes) and
+ *    AMIRA_CACHE_DIR to a fresh temp dir (never read or write ~/.amira-mcp/cache);
  *  - with `dataDir: true`, points AMIRA_DATA_DIR at a fresh EMPTY dir for a
  *    fixture snapshot; with `dataDir: "absent"`, at a path that does not exist
  *    yet (inside a registered temp dir). Without it, AMIRA_DATA_DIR is unset
@@ -101,6 +102,7 @@ export function hermeticEnv({ dataDir = false } = {}) {
   }
   const cacheDir = tempDir("cache");
   process.env.AMIRA_LIVE_REFRESH = "0";
+  process.env.AMIRA_FETCH_UNAVAILABLE_SECONDS = "0";
   process.env.AMIRA_CACHE_DIR = cacheDir;
   let data;
   if (dataDir === true) data = tempDir("data");
@@ -112,8 +114,8 @@ export function hermeticEnv({ dataDir = false } = {}) {
 
 /**
  * Environment for a spawned server child: the parent's env minus every
- * AMIRA_* variable and PORT/HOST, plus AMIRA_LIVE_REFRESH=0 and a fresh temp
- * AMIRA_CACHE_DIR, then `extra` (which may override either). Pass
+ * AMIRA_* variable and PORT/HOST, plus AMIRA_LIVE_REFRESH=0,
+ * AMIRA_FETCH_UNAVAILABLE_SECONDS=0 and a fresh temp AMIRA_CACHE_DIR, then `extra` (which may override either). Pass
  * AMIRA_DATA_DIR in `extra` to serve a fixture; leave it out to serve the
  * bundled data/ snapshot.
  */
@@ -121,6 +123,7 @@ export function childEnv(extra = {}) {
   return {
     ...sanitizedEnv(),
     AMIRA_LIVE_REFRESH: "0",
+    AMIRA_FETCH_UNAVAILABLE_SECONDS: "0",
     AMIRA_CACHE_DIR: tempDir("child-cache"),
     ...extra,
   };
