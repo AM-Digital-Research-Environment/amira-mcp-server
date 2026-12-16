@@ -75,13 +75,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@types/node": "^22.20.7",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "esbuild": "^0.28.2",
     "fast-check": "^4.11.0",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "happy-dom": "^21.0.4",
     "ignore": "^7.0.17",
     "typescript": "^7.0.2",
