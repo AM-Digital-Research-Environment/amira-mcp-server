@@ -12,8 +12,9 @@
 // SPLIT: a broken skill must be dropped from a dev build and must fail a
 // release build, and getting those backwards either ships a bad catalog or
 // blocks local work on an unrelated typo. Third the SERVED SURFACE: the SDK's
-// `attach` is @experimental, so the URIs, digests and directory listings a
-// host sees are pinned here rather than trusted across an SDK upgrade.
+// `extensions: [skills]` wiring is @experimental, so the URIs, digests and
+// directory listings a host sees are pinned here rather than trusted across an
+// SDK upgrade.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -54,8 +55,7 @@ async function skillsClientFor(server) {
 /** Serve a build snapshot on a bare server, the way src/skills.ts serves the embedded one. */
 async function serveSnapshot(snapshot) {
   const catalog = await SkillsExtension.load(memorySkillFiles(skillFiles(snapshot)), { strict: true });
-  const server = new McpServer({ name: "skills-fixture", version: "0.0.0" });
-  catalog.attach(server);
+  const server = new McpServer({ name: "skills-fixture", version: "0.0.0" }, { extensions: [catalog] });
   return skillsClientFor(server);
 }
 
@@ -113,8 +113,7 @@ test("curator access exposes amira-curator alongside amira-mcp, while public acc
   for (const [access, expected] of [["public", ["amira-mcp"]], ["curator", ["amira-curator", "amira-mcp"]]]) {
     const ext = await lib.loadSkillsExtension(snapshot, { access });
     assert.ok(ext, `${access} loads an extension`);
-    const server = new McpServer({ name: `skills-${access}`, version: "0.0.0" });
-    ext.attach(server);
+    const server = new McpServer({ name: `skills-${access}`, version: "0.0.0" }, { extensions: [ext] });
     const conn = await skillsClientFor(server);
     try {
       const { skills, invalid } = await conn.skills.list();
@@ -326,8 +325,7 @@ test("the served source follows the SDK catalog's contract: canonical URIs, deco
   await fs.writeFile(path.join(skillDir, "Q&A notes.md"), "# Q&A\n\nAnswers.\n");
   const { snapshot } = await buildSkillsSnapshot({ root: path.dirname(path.dirname(dir)), strict: true });
   const extension = await lib.loadSkillsExtension(snapshot);
-  const server = new McpServer({ name: "skills-encoded", version: "0.0.0" });
-  extension.attach(server);
+  const server = new McpServer({ name: "skills-encoded", version: "0.0.0" }, { extensions: [extension] });
   const served = await skillsClientFor(server);
   try {
     const [spaced] = (await served.skills.list()).skills;

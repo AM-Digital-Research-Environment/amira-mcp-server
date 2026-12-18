@@ -41,7 +41,7 @@ jobs:
   # template injection, credential persistence, cache poisoning, unpinned
   # actions, excessive permissions, missing Dependabot cooldown, ...
   # Configuration and the one disabled rule: .github/zizmor.yml. Gating: the
-  # tree was clean with zizmor 1.32.0 when this job was added.
+  # tree was clean with zizmor 1.33.1.
   workflow-lint:
     name: Workflow lint (zizmor)
     runs-on: ubuntu-latest
@@ -55,7 +55,7 @@ jobs:
           inputs: .github/
           # An exact zizmor release rather than `latest`, so a new audit lands
           # through a reviewed bump, not as a surprise red CI.
-          version: "1.32.0"
+          version: "1.33.1"
           # Plain output in the log; SARIF upload would need security-events: write.
           advanced-security: "false"
 
@@ -236,15 +236,13 @@ jobs:
   # lists, check by check, the failures that only the suite's reference
   # fixtures could pass. The run fails on any other failure, and on a
   # baselined check that starts passing. The per-scenario checks.json files
-  # are uploaded for triage. Still continue-on-error; removing that line
-  # makes the job gate.
-  # 0.2.0-alpha.12 is pinned on purpose: `latest` (0.1.x) predates 2026-07-28.
-  # A new suite version needs a fresh triage, because check ids move.
+  # are uploaded for triage.
+  # Pinned to an exact release: a new suite version needs a fresh triage,
+  # because check ids can move.
   conformance:
-    name: MCP conformance (2026-07-28, non-blocking)
+    name: MCP conformance (2026-07-28)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -269,7 +267,7 @@ jobs:
           node scripts/wait-healthz.mjs http://127.0.0.1:8787/healthz 30 || { cat "$RUNNER_TEMP/amira-http.log"; exit 1; }
       - name: Run the conformance suite
         run: >-
-          npx --yes @modelcontextprotocol/conformance@0.2.0-alpha.12 server
+          npx --yes @modelcontextprotocol/conformance@0.2.0 server
           --url http://127.0.0.1:8787/mcp
           --requirements 2026-07-28
           --expected-failures conformance-baseline.yml

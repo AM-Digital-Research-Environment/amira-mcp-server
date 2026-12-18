@@ -5,6 +5,34 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## 1.48.0 — 2026-12-18
+
+- **MCP TypeScript SDK 2.6.0** (`@modelcontextprotocol/server` and `/client`
+  2.6.0, `@modelcontextprotocol/node` 2.1.3). Migrates `SkillsExtension` off
+  the deprecated `attach(server)` call to `new McpServer(info, { extensions:
+  [skills] })`, and picks up `toNodeHandler` client-disconnect handling (`499`
+  instead of `500`, immediate stream cancellation), linear-time stdio
+  `ReadBuffer` reads, case-insensitive Host/Origin allowlist matching and
+  `-32602` Invalid params for schema-invalid spec-method parameters. The
+  experimental Events and Tasks extensions are not enabled.
+- **MCP Apps SDK 2.2.0** (`@modelcontextprotocol/ext-apps`, from 2.0.4).
+  Tree-shakes unused Zod locales in `ui://amira/app.html`, declares
+  `_meta.ui.availableDisplayModes` (`["inline", "fullscreen"]`) on the UI
+  resource (keeping `appCapabilities.availableDisplayModes` alongside it for
+  hosts that do not yet read the resource metadata), and declares the standard
+  `_meta.ui.entrypoints` on `get_collection_overview` alongside `"openai/ui"`
+  (+9 tokens on the tool surface; `test/token-baseline.json` updated).
+- **Crawl retries across Omeka S restarts** (#66). `502`/`503`/`504` responses
+  and refused or reset connections are retried until
+  `AMIRA_FETCH_UNAVAILABLE_SECONDS` (default `120`) have elapsed instead of
+  stopping after four attempts.
+- **Gating MCP conformance 0.2.0 & tooling maintenance.** Upgrades
+  `@modelcontextprotocol/conformance` from `0.2.0-alpha.12` to `0.2.0` and
+  makes the CI `conformance` job gating (drops `continue-on-error`), bumps
+  `zizmor` to `1.33.1`, updates `biome.json` to the `2.6.11` schema and
+  refreshes dev dependencies (`@biomejs/biome` 2.6.11, `typescript` 7.1.2,
+  `@types/node` 22.20.8, `fflate` 0.8.4, `ignore` 7.0.18; #67).
+
 ## 1.47.0 — 2026-12-11
 
 - **Full site-allowlist isolation across every Omeka S read.** Every item

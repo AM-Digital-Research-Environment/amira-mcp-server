@@ -15,6 +15,9 @@ import {
 type Payload = Record<string, unknown>;
 declare const __SERVER_VERSION__: string;
 // Resizing is set up after connecting, by hand, so teardown can disconnect its observer (#51).
+// `availableDisplayModes` here is deprecated in ext-apps 2.2.0 in favour of
+// `_meta.ui.availableDisplayModes` on the UI resource (src/tools/apps.ts), but
+// kept alongside it for hosts that do not yet read the resource metadata.
 const app = new App({ name: "amira-mcp-app", version: __SERVER_VERSION__ }, { availableDisplayModes: ["inline", "fullscreen"] }, { autoResize: false });
 let stopResize: (() => void) | undefined;
 let render: ((payload: Payload) => void) | undefined;

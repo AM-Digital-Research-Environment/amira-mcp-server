@@ -22,6 +22,14 @@ const APP = {
     "co-occurrence hub, entity graph, research places map and cluster bibliography.",
 };
 
+/**
+ * UI resource metadata: no csp domains (the page inlines all CSS/JS and loads
+ * nothing from the network, so it runs in the strictest sandbox) and the
+ * display modes the app supports (ext-apps 2.2.0 moves this from
+ * `appCapabilities.availableDisplayModes` onto the resource).
+ */
+const APP_RESOURCE_META = { ui: { prefersBorder: false, availableDisplayModes: ["inline", "fullscreen"] as const } };
+
 export function registerAppResources(
   server: Server,
   toolEnabled: (name: string) => boolean = () => true,
@@ -35,14 +43,12 @@ export function registerAppResources(
       // AMIRA_GUIDANCE=off: no title or description (src/guidance.ts).
       ...(opts.guidance ?? true ? { title: APP.title, description: APP.description } : {}),
       mimeType: APP_MIME,
-      // No csp domains: the page inlines all of its CSS and JS and loads
-      // nothing from the network, so it runs in the strictest sandbox.
-      _meta: { ui: { prefersBorder: false } },
+      _meta: APP_RESOURCE_META,
       // Immutable per build: a day in public mode. A curator server takes the
       // no-shared-caching rule for every read (src/mcpServer.ts).
       ...(config.access === "curator" ? {} : { cacheHint: { ttlMs: 86_400_000, cacheScope: "public" as const } }),
     },
-    () => ({ contents: [{ uri: APP_URI, mimeType: APP_MIME, text: APP_HTML, _meta: { ui: { prefersBorder: false } } }] }),
+    () => ({ contents: [{ uri: APP_URI, mimeType: APP_MIME, text: APP_HTML, _meta: APP_RESOURCE_META }] }),
   );
 }
 
@@ -50,11 +56,13 @@ export function registerAppResources(
 export const APP_UI_META = { ui: { resourceUri: APP_URI, visibility: ["model", "app"] } };
 
 /**
- * `_meta` of an app tool people can also open from Claude's sidebar and +
- * menu, with no prompt. Claude reads the global entry point from the
- * `openai/ui` key (from OpenAI's MCP extensions) and still needs
- * `ui.resourceUri`, with `ui.visibility` including "model". The tool may be
- * called with `{}`, so it must need no input, and its title must be at most 60
- * characters. Other hosts ignore the key.
+ * `_meta` of an app tool people can also open directly from a host's own UI
+ * (sidebar, + menu), with no prompt. Declares the standard MCP Apps 2.2.0
+ * `_meta.ui.entrypoints` and keeps the legacy `"openai/ui"` key for hosts that
+ * still read it. The tool may be called with `{}`, so it must need no input,
+ * and its title must be at most 60 characters. Other hosts ignore these keys.
  */
-export const APP_ENTRY_POINT_META = { ...APP_UI_META, "openai/ui": { entrypoints: [{ type: "global" }] } };
+export const APP_ENTRY_POINT_META = {
+  ui: { ...APP_UI_META.ui, entrypoints: [{ type: "global" }] },
+  "openai/ui": { entrypoints: [{ type: "global" }] },
+};

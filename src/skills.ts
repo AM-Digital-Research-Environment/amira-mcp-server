@@ -21,11 +21,13 @@
 // not implement the extension never calls these methods.
 //
 // WHAT THE SDK DOES. `SkillsExtension.load` computes every digest and size and
-// checks the frontmatter rules; `attach` registers the `skill://{+path}`
-// resource template, `skills/list`, `skills/get` and `resources/directory/read`
-// (paged), and declares the capability. `attach` is @experimental — its wiring
-// may change in a minor SDK release — so test/unit/skills.test.mjs and both
-// smoke scripts cover the served surface rather than trusting the upgrade.
+// checks the frontmatter rules; passing the extension in
+// `new McpServer(info, { extensions: [skills] })` registers the
+// `skill://{+path}` resource template, `skills/list`, `skills/get` and
+// `resources/directory/read` (paged), and declares the capability. This wiring
+// is @experimental — it may change in a minor SDK release — so
+// test/unit/skills.test.mjs and both smoke scripts cover the served surface
+// rather than trusting the upgrade.
 //
 // WHAT IT DOES NOT. The SDK's own catalog lists one entry per skill in
 // `resources/list`. Hosts without the extension (Claude Desktop, Claude Code)
@@ -38,7 +40,7 @@
 // entry, and a cursor it never issued is refused. The SDK keeps its own sources
 // in a private trusted set, so ours is re-validated per skills/list and
 // skills/get; for one entry that is a few microseconds.
-import { ProtocolError, ProtocolErrorCode, type McpServer, type Resource } from "@modelcontextprotocol/server";
+import { ProtocolError, ProtocolErrorCode, type Resource } from "@modelcontextprotocol/server";
 import {
   DIRECTORY_MIME_TYPE,
   SkillsExtension,
@@ -273,10 +275,9 @@ export function skillsEnabled(): boolean {
 }
 
 /**
- * Serve the SEP-2640 surface on a server, declaring the capability with it.
- * No-op when skills are disabled. Must run before the server connects.
+ * The SEP-2640 extension to pass to `new McpServer(info, { extensions: [...] })`,
+ * or `undefined` when skills are disabled or no valid skill was bundled.
  */
-export function registerSkills(server: McpServer): void {
-  if (!skillsEnabled()) return;
-  EXTENSION?.attach(server);
+export function skillsExtension(): SkillsExtension | undefined {
+  return skillsEnabled() ? EXTENSION : undefined;
 }

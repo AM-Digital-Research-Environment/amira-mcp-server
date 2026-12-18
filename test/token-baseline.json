@@ -9,8 +9,8 @@
   "surface": {
     "stdio": {
       "tool_count": 38,
-      "total_chars": 52082,
-      "total_tokens": 13044,
+      "total_chars": 52116,
+      "total_tokens": 13053,
       "tools": {
         "get_entity_graph": 947,
         "search_research_items": 789,
@@ -18,7 +18,7 @@
         "compare_collections": 668,
         "list_locations": 615,
         "list_publication_facets": 583,
-        "get_collection_overview": 546,
+        "get_collection_overview": 555,
         "search_publications": 514,
         "get_text_passages": 511,
         "resolve_entity": 501,
@@ -54,8 +54,8 @@
     },
     "http": {
       "tool_count": 40,
-      "total_chars": 55038,
-      "total_tokens": 13788,
+      "total_chars": 55072,
+      "total_tokens": 13797,
       "tools": {
         "get_entity_graph": 947,
         "search_research_items": 789,
@@ -63,7 +63,7 @@
         "compare_collections": 668,
         "list_locations": 615,
         "list_publication_facets": 583,
-        "get_collection_overview": 546,
+        "get_collection_overview": 555,
         "search_publications": 514,
         "get_text_passages": 511,
         "resolve_entity": 501,
@@ -101,13 +101,13 @@
     },
     "stdio_guidance_off": {
       "tool_count": 38,
-      "total_chars": 33592,
-      "total_tokens": 8412,
+      "total_chars": 33626,
+      "total_tokens": 8420,
       "tools": {
         "get_entity_graph": 843,
         "list_years": 622,
         "compare_collections": 610,
-        "get_collection_overview": 499,
+        "get_collection_overview": 507,
         "list_locations": 451,
         "resolve_entity": 443,
         "list_publication_facets": 414,
@@ -146,13 +146,13 @@
     },
     "http_guidance_off": {
       "tool_count": 40,
-      "total_chars": 35109,
-      "total_tokens": 8792,
+      "total_chars": 35143,
+      "total_tokens": 8800,
       "tools": {
         "get_entity_graph": 843,
         "list_years": 622,
         "compare_collections": 610,
-        "get_collection_overview": 499,
+        "get_collection_overview": 507,
         "list_locations": 451,
         "resolve_entity": 443,
         "list_publication_facets": 414,
@@ -251,7 +251,7 @@
       "tokens": 10039,
       "chars": 40136,
       "text_bytes": 40154,
-      "wire_bytes": 85112
+      "wire_bytes": 85216
     },
     "list_collections@max": {
       "tokens": 4147,
@@ -287,31 +287,31 @@
       "tokens": 9883,
       "chars": 39419,
       "text_bytes": 39529,
-      "wire_bytes": 82648
+      "wire_bytes": 82752
     },
     "search_publications@abstract": {
       "tokens": 10062,
       "chars": 40056,
       "text_bytes": 40246,
-      "wire_bytes": 82197
+      "wire_bytes": 82301
     },
     "search_publications@bibtex": {
       "tokens": 5330,
       "chars": 21276,
       "text_bytes": 21320,
-      "wire_bytes": 43515
+      "wire_bytes": 43619
     },
     "search_publications@ris": {
       "tokens": 5312,
       "chars": 21204,
       "text_bytes": 21248,
-      "wire_bytes": 43596
+      "wire_bytes": 43700
     },
     "search_publications@csl-json": {
       "tokens": 6268,
       "chars": 25025,
       "text_bytes": 25069,
-      "wire_bytes": 52955
+      "wire_bytes": 53059
     },
     "list_publication_facets@type": {
       "tokens": 187,
@@ -344,10 +344,10 @@
       "wire_bytes": 27192
     },
     "list_publication_facets@venue": {
-      "tokens": 3703,
-      "chars": 14780,
-      "text_bytes": 14809,
-      "wire_bytes": 30638
+      "tokens": 3722,
+      "chars": 14859,
+      "text_bytes": 14888,
+      "wire_bytes": 30800
     },
     "list_journals@max": {
       "tokens": 10002,
@@ -375,9 +375,9 @@
     },
     "get_data_quality": {
       "tokens": 301,
-      "chars": 1204,
-      "text_bytes": 1204,
-      "wire_bytes": 2606
+      "chars": 1203,
+      "text_bytes": 1203,
+      "wire_bytes": 2604
     },
     "get_snapshot_changes@max": {
       "tokens": 91,
@@ -452,28 +452,28 @@
       "wire_bytes": 11502
     },
     "get_publication@fulltext": {
-      "tokens": 7664,
-      "chars": 30452,
-      "text_bytes": 30656,
-      "wire_bytes": 31420
+      "tokens": 7668,
+      "chars": 30467,
+      "text_bytes": 30671,
+      "wire_bytes": 31437
     },
     "get_publication@fulltext+similar": {
-      "tokens": 8143,
-      "chars": 32361,
-      "text_bytes": 32570,
-      "wire_bytes": 33466
+      "tokens": 8147,
+      "chars": 32376,
+      "text_bytes": 32585,
+      "wire_bytes": 33483
     },
     "get_publication@ris": {
-      "tokens": 1273,
-      "chars": 5085,
-      "text_bytes": 5089,
-      "wire_bytes": 5476
+      "tokens": 1276,
+      "chars": 5100,
+      "text_bytes": 5104,
+      "wire_bytes": 5493
     },
     "get_publication@csl-json": {
-      "tokens": 1336,
-      "chars": 5337,
-      "text_bytes": 5341,
-      "wire_bytes": 5850
+      "tokens": 1339,
+      "chars": 5352,
+      "text_bytes": 5356,
+      "wire_bytes": 5867
     },
     "get_podcast@transcript": {
       "tokens": 6490,
@@ -515,7 +515,7 @@
       "tokens": 10213,
       "chars": 40684,
       "text_bytes": 40849,
-      "wire_bytes": 86196
+      "wire_bytes": 86300
     },
     "get_text_passages@max": {
       "tokens": 6119,

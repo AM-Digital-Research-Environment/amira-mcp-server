@@ -716,10 +716,13 @@ test("MCP Apps: every opted-in tool links to the one self-contained ui:// resour
     assert.deepEqual(t._meta.ui.visibility, ["model", "app"], tool);
   }
 
-  // Claude's global entry point (sidebar, + menu): the overview only, which takes
-  // no input and a title of at most 60 characters.
+  // Global entry point (sidebar, + menu): the overview only, which takes no
+  // input and a title of at most 60 characters. Declares both the standard
+  // ext-apps 2.2 `_meta.ui.entrypoints` and the legacy `_meta["openai/ui"]`.
+  assert.deepEqual(tools.filter((t) => t._meta?.ui?.entrypoints).map((t) => t.name), ["get_collection_overview"]);
   assert.deepEqual(tools.filter((t) => t._meta?.["openai/ui"]).map((t) => t.name), ["get_collection_overview"]);
   const entry = tools.find((t) => t.name === "get_collection_overview");
+  assert.deepEqual(entry._meta.ui.entrypoints, [{ type: "global" }]);
   assert.deepEqual(entry._meta["openai/ui"], { entrypoints: [{ type: "global" }] });
   assert.ok(entry.title.length <= 60, entry.title);
   assert.deepEqual(Object.keys(entry.inputSchema.properties ?? {}), []);
@@ -727,10 +730,12 @@ test("MCP Apps: every opted-in tool links to the one self-contained ui:// resour
   assert.deepEqual(resources.filter((r) => r.uri.startsWith("ui://")).map((r) => r.uri), [APP_URI], "one app resource");
   const listed = resources.find((r) => r.uri === APP_URI);
   assert.equal(listed.mimeType, "text/html;profile=mcp-app");
+  assert.deepEqual(listed._meta?.ui?.availableDisplayModes, ["inline", "fullscreen"]);
   const read = await client.readResource({ uri: APP_URI });
   const html = read.contents[0].text;
   assert.equal(read.contents[0].mimeType, "text/html;profile=mcp-app");
   assert.equal(read.contents[0]._meta.ui.prefersBorder, false);
+  assert.deepEqual(read.contents[0]._meta.ui.availableDisplayModes, ["inline", "fullscreen"]);
   assert.ok(html.startsWith("<!doctype html>"));
   // It must speak the MCP Apps dialect (inside the gzip-compressed script)...
   const bundle = /<script id="amira-app-bundle" type="application\/gzip">([A-Za-z0-9+/=]+)<\/script>/.exec(html);

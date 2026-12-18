@@ -1,5 +1,5 @@
 # Expected failures for the MCP conformance suite
-# (@modelcontextprotocol/conformance 0.2.0-alpha.12, `--requirements 2026-07-28`),
+# (@modelcontextprotocol/conformance 0.2.0, `--requirements 2026-07-28`),
 # run by the `conformance` job in .github/workflows/ci.yml.
 #
 # Every entry names one check (`scenario:check-id`), never a whole scenario, so

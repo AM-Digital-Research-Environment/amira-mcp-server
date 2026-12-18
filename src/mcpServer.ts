@@ -8,7 +8,7 @@ import { allowedTools, resolveToolProfile, type ToolProfile } from "./toolProfil
 import { registerTools } from "./tools/register.js";
 import { registerPrompts } from "./prompts.js";
 import { registerDataResources } from "./resources.js";
-import { registerSkills, skillsEnabled } from "./skills.js";
+import { skillsExtension } from "./skills.js";
 import { guidanceEnabled } from "./guidance.js";
 import { config } from "./config.js";
 import { sdkLogger } from "./sdkLogger.js";
@@ -174,7 +174,8 @@ const FIXED_LISTS = {
  */
 export function createAmiraServer(opts: CreateServerOptions = {}): McpServer {
   const guidance = guidanceEnabled();
-  const skills = guidance && skillsEnabled();
+  const skillsExt = guidance ? skillsExtension() : undefined;
+  const skills = skillsExt !== undefined;
   const server = new McpServer(
     {
       name: "amira-mcp-server",
@@ -197,6 +198,9 @@ export function createAmiraServer(opts: CreateServerOptions = {}): McpServer {
       cacheHints: config.access === "curator" ? CURATOR_CACHE_HINTS : CACHE_HINTS,
       maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,
       logger: sdkLogger,
+      // SEP-2640: passing the Skills extension here registers its template and
+      // handlers and declares its capability before any connection starts.
+      ...(skillsExt ? { extensions: [skillsExt] } : {}),
       capabilities: {
         ...(guidance ? FIXED_LISTS : { tools: FIXED_LISTS.tools, resources: FIXED_LISTS.resources }),
       },
@@ -207,8 +211,5 @@ export function createAmiraServer(opts: CreateServerOptions = {}): McpServer {
   const tools = registerTools(server, profile, { openai: opts.openai, guidance });
   if (guidance) registerPrompts(server, servedTools);
   registerDataResources(server, tools, { guidance, servedTools });
-  // SEP-2640: the SDK extension declares its capability as it attaches, so a
-  // host never sees the capability without `skills/list` behind it.
-  if (skills) registerSkills(server);
   return server;
 }
