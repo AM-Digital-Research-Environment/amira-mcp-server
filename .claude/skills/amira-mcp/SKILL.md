@@ -66,7 +66,8 @@ Podcast / YouTube video ── speakers → People; episodes & most videos carry
 Cluster Chronicles ── writer-in-residence essays, poems (verbatim text), photos, events, video
 ```
 
-Every entity is an Omeka item with a stable public page: **`amira_url`** (`…/s/amira/item/<id>`).
+Every entity is an Omeka item with a public page: **`amira_url`** (`…/amira/item/<id>`; before
+2026-12-21 `…/s/amira/item/<id>`, which still redirects). Copy it from the tool; never build it.
 Data comes from a snapshot of the public Omeka S API (works offline, optional live refresh);
 `get_collection_overview` reports its source and freshness (`data_snapshot`).
 
@@ -141,7 +142,7 @@ also expose these five workflows as MCP prompts). Data resources `amira://record
 ## Citation rules (important)
 
 - **Always render every mentioned entity's `amira_url` as a markdown link**, e.g.
-  `[Lagos Immigration Map](https://data.africamultiple.uni-bayreuth.de/s/amira/item/9902)`.
+  `[Lagos Immigration Map](https://data.africamultiple.uni-bayreuth.de/amira/item/9902)`.
 - **Never print legacy DRE identifiers.** When an id is explicitly needed, use the Omeka
   `id` / `omeka_id` (the final number of `amira_url`). Never collapse items into an id range — list
   each referenced item with its own link.

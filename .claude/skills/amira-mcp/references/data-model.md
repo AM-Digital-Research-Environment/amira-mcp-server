@@ -2,7 +2,7 @@
 
 Every entity is an Omeka S item; the server transforms the site's JSON-LD into the compact records
 below at build time. Every record carries `amira_url` — the entity's public page
-(`…/s/amira/item/<id>`), the citation target.
+(`…/amira/item/<id>`, the address the site publishes in `/api/sites`), the citation target.
 
 **Curator mode only** (the internal curator server; the public server never adds these keys): every
 record also carries `visibility` (`public` / `private`). A private record has `admin_url` and

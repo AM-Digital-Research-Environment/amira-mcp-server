@@ -5,6 +5,16 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+- **The companion skill names AMIRA's new page address.** AMIRA moved from
+  `…/s/amira/…` to `…/amira/…` on 2026-12-21 (DRE Site URLs). `SKILL.md` and
+  `references/data-model.md` gave `amira_url` as `…/s/amira/item/<id>`; they
+  now give `…/amira/item/<id>`, say that old links redirect, and tell the
+  model to copy `amira_url` from the tool rather than build it. The
+  evaluation answers keep `/s/amira/…`: they are checked against the
+  committed snapshot, which predates the move.
+
 ## 1.49.0 — 2026-12-21
 
 - **Page links follow the address Omeka publishes for the site.** With the
