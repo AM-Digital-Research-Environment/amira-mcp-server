@@ -94,6 +94,15 @@ const ORACLES_2026_10_06 = [
   async () => String((await call("list_locations", { near: { latitude: 7.3775, longitude: 3.947, km: 150 } })).total_matches),
 ];
 
+// The answers were written while AMIRA's pages lived under /s/amira. Since DRE
+// Site URLs (2026-12-21) the site publishes /amira, and a snapshot records the
+// address it crawled: the committed one still has /s/amira, a release's fresh
+// crawl has /amira. Compare the record a page URL names, not its prefix.
+const samePage = (value) =>
+  typeof value === "string"
+    ? value.replace(/^(https:\/\/data\.africamultiple\.uni-bayreuth\.de)\/(?:s\/)?amira\/item\//, "$1/<amira>/item/")
+    : value;
+
 for (const [file, fetchedAt] of Object.entries(SETS)) {
   const pairs = qaPairs(file);
   const oracles = file === "amira-2026-10-06.xml" ? ORACLES_2026_10_06 : null;
@@ -109,7 +118,7 @@ for (const [file, fetchedAt] of Object.entries(SETS)) {
       : identity ? (realCrawl ? false : "an identity question needs a real crawl of the public site")
       : snapshot.fetchedAt !== fetchedAt ? `a count verified on the ${fetchedAt} snapshot; data/ holds ${snapshot.fetchedAt}` : false;
     test(`${file} #${i + 1}: ${question.slice(0, 60)}…`, { skip }, async () => {
-      assert.equal(await oracles[i](), answer);
+      assert.equal(samePage(await oracles[i]()), samePage(answer));
     });
   });
 }
