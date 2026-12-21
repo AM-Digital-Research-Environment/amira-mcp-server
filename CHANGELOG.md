@@ -5,10 +5,27 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## 1.49.2 — 2026-12-21
+## 1.49.3 — 2026-12-21
 
-Publishes what 1.49.1 was meant to: 1.49.1 was tagged, but its release run
-failed before anything was published.
+Publishes what 1.49.1 and 1.49.2 were meant to: both were tagged, but their
+release runs failed before anything was published, because the release's
+fresh crawl now records AMIRA's `/amira` address and the checks still
+expected `/s/amira`.
+
+- **The companion skill names AMIRA's new page address.** AMIRA moved from
+  `…/s/amira/…` to `…/amira/…` on 2026-12-21 (DRE Site URLs). `SKILL.md` and
+  `references/data-model.md` now give `amira_url` as `…/amira/item/<id>`, say
+  that old links redirect, and tell the model to copy `amira_url` from the
+  tool rather than build it.
+- **The evaluation oracles compare the record a page URL names, not its
+  prefix**, so they hold for the committed snapshot (`/s/amira`) and a fresh
+  crawl (`/amira`) alike.
+- **The smoke tests take the page base from the snapshot they serve** (its
+  manifest's `siteUrl`, else `/s/amira`) instead of a hard-coded `/s/amira`.
+
+## 1.49.2 — 2026-12-21 (tagged, not published)
+
+Its release run failed on the smoke tests' hard-coded `/s/amira`; see 1.49.3.
 
 - **The companion skill names AMIRA's new page address.** AMIRA moved from
   `…/s/amira/…` to `…/amira/…` on 2026-12-21 (DRE Site URLs). `SKILL.md` and
