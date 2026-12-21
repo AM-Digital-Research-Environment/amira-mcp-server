@@ -5,7 +5,7 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## Unreleased
+## 1.49.0 — 2026-12-21
 
 - **Page links follow the address Omeka publishes for the site.** With the
   DRE Site URLs module, AMIRA may drop `/s/` (`…/amira/item/5`), sit at the
