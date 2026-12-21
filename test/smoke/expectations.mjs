@@ -6,11 +6,36 @@
 // smoke tests can never disagree about what "the full snapshot" means again.
 // 3975 until October 2026, when the "Of Art Worlds" item set (~180 items) was
 // made private upstream; 3793 public after that.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { REPO_ROOT } from "../helpers/env.mjs";
+
 export const MIN_RESEARCH_ITEMS = 3750;
 export const MIN_PUBLICATIONS = 240;
 export const MIN_JOURNALS = 50;
 // Cluster Chronicles (item set 50105): 60 works in November 2026.
 export const MIN_CHRONICLES = 50;
+
+/**
+ * The page base of the snapshot under test, with `/item/` appended. A crawl
+ * since DRE Site URLs (v1.49.0) records the address the site publishes in its
+ * manifest's `siteUrl` (AMIRA moved to `/amira` on 2026-12-21); an older
+ * snapshot, like the bundled one, has none, and pages are core's `/s/amira`.
+ * Read from data/ because that is what the smoke servers serve.
+ */
+export function snapshotItemBase(dataDir = path.join(REPO_ROOT, "data")) {
+  let siteUrl;
+  try {
+    const { current } = JSON.parse(readFileSync(path.join(dataDir, "active.json"), "utf8"));
+    siteUrl = JSON.parse(readFileSync(path.join(dataDir, "generations", current, "manifest.json"), "utf8")).siteUrl;
+  } catch {
+    siteUrl = undefined;
+  }
+  const base = typeof siteUrl === "string" && /^https?:\/\//.test(siteUrl)
+    ? siteUrl.replace(/\/+$/, "")
+    : "https://data.africamultiple.uni-bayreuth.de/s/amira";
+  return `${base}/item/`;
+}
 
 let failures = 0;
 

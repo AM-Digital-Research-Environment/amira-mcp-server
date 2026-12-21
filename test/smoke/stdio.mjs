@@ -17,6 +17,7 @@ import { childEnv, SERVER_STDIO } from "../helpers/env.mjs";
 import { expectedToolNames } from "../helpers/mcp.mjs";
 import {
   check, checkToolSurface, failureCount, MIN_JOURNALS, MIN_PUBLICATIONS, MIN_RESEARCH_ITEMS, MIN_CHRONICLES,
+  snapshotItemBase,
 } from "./expectations.mjs";
 
 /** Extension methods are not in the client's spec table — supply a result schema. */
@@ -55,7 +56,7 @@ async function call(name, args, { expect = [] } = {}) {
   return parsed;
 }
 
-const AMIRA = "https://data.africamultiple.uni-bayreuth.de/s/amira/item/";
+const AMIRA = snapshotItemBase();
 
 const overview = await call("get_collection_overview", {}, { expect: ["podcasts", "youtube_videos"] });
 check(overview.counts?.research_items >= MIN_RESEARCH_ITEMS, `overview: >= ${MIN_RESEARCH_ITEMS} research items`);

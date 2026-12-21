@@ -16,7 +16,10 @@ import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { exitedCleanly, expectedToolNames, spawnHttpServer } from "../helpers/mcp.mjs";
 import {
   check, checkToolSurface, failureCount, MIN_CHRONICLES, MIN_JOURNALS, MIN_PUBLICATIONS, MIN_RESEARCH_ITEMS,
+  snapshotItemBase,
 } from "./expectations.mjs";
+
+const AMIRA = snapshotItemBase();
 
 /** Poll until `url` answers 2xx: the port is bound before the snapshot loads. */
 async function waitReady(url, timeoutMs = 15000) {
@@ -112,14 +115,14 @@ try {
   check(!!first?.id && !!first?.title && !!first?.url, "search: result has id/title/url");
   check(/^(item|pub|video|podcast|project|section):/.test(first?.id ?? ""), "search: typed id");
   check(/^(item|pub|video|podcast|project|section):\d+$/.test(first?.id ?? ""), "search: typed id uses Omeka numeric id");
-  check(first.url.includes("/s/amira/item/"), "search: result url is the AMIRA record page");
+  check(first.url.startsWith(AMIRA), "search: result url is the AMIRA record page");
 
   // fetch(id) → {id,title,text,url,metadata}
   const doc = await call("fetch", { id: first.id });
   check(doc.id === first.id, "fetch: echoes id");
   check(typeof doc.text === "string" && doc.text.length > 0, "fetch: text body present");
   check(typeof doc.url === "string" && doc.url.startsWith("http"), "fetch: url present");
-  check(doc.url.includes("/s/amira/item/"), "fetch: url is the AMIRA record page");
+  check(doc.url.startsWith(AMIRA), "fetch: url is the AMIRA record page");
   check(!!doc.metadata, "fetch: metadata present");
   check(!("dre_id" in (doc.metadata ?? {})), "fetch: metadata does not expose DRE ids");
 
@@ -140,7 +143,7 @@ try {
   const onlyPubs = await call("search", { query: "Africa", types: ["publication"] });
   check(
     onlyPubs.results?.length > 0 &&
-      onlyPubs.results.every((r) => r.id.startsWith("pub:") && r.url.includes("/s/amira/item/")),
+      onlyPubs.results.every((r) => r.id.startsWith("pub:") && r.url.startsWith(AMIRA)),
     "search: types filter restricts record kinds and keeps AMIRA urls",
   );
 
