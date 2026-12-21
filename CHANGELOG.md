@@ -5,7 +5,7 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## Unreleased
+## 1.49.1 — 2026-12-21
 
 - **The companion skill names AMIRA's new page address.** AMIRA moved from
   `…/s/amira/…` to `…/amira/…` on 2026-12-21 (DRE Site URLs). `SKILL.md` and
