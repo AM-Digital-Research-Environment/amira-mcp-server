@@ -5,7 +5,22 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## 1.49.1 — 2026-12-21
+## 1.49.2 — 2026-12-21
+
+Publishes what 1.49.1 was meant to: 1.49.1 was tagged, but its release run
+failed before anything was published.
+
+- **The companion skill names AMIRA's new page address.** AMIRA moved from
+  `…/s/amira/…` to `…/amira/…` on 2026-12-21 (DRE Site URLs). `SKILL.md` and
+  `references/data-model.md` now give `amira_url` as `…/amira/item/<id>`, say
+  that old links redirect, and tell the model to copy `amira_url` from the
+  tool rather than build it.
+- **The evaluation oracles compare the record a page URL names, not its
+  prefix.** The answers were written under `/s/amira`; the release's fresh
+  crawl now records `/amira`, so four identity questions failed and stopped
+  the 1.49.1 release, while the committed snapshot still yields `/s/amira`.
+
+## 1.49.1 — 2026-12-21 (tagged, not published)
 
 - **The companion skill names AMIRA's new page address.** AMIRA moved from
   `…/s/amira/…` to `…/amira/…` on 2026-12-21 (DRE Site URLs). `SKILL.md` and
