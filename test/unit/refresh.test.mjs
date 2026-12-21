@@ -85,6 +85,9 @@ async function startStub(state) {
         return reply([], 0);
       case "/api/properties":
         return reply(page === 1 ? [{ "o:term": "dcterms:title", "o:label": "Title" }] : []);
+      case "/api/sites/1":
+        // `state.siteUrl` is the public base DRE Site URLs publishes; unset, the module is absent.
+        return reply({ "o:id": 1, "o:slug": "amira", ...(state.siteUrl !== undefined ? { "o-module-dre-site-urls:url": state.siteUrl } : {}) });
       default:
         res.writeHead(404, { Connection: "close" });
         res.end();
@@ -93,7 +96,7 @@ async function startStub(state) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
-    base, api: `${base}/api`, requests, hung, aborted,
+    base, api: `${base}/api`, state, requests, hung, aborted,
     paths: () => requests.map((r) => r.path),
     close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }),
   };
@@ -140,9 +143,12 @@ for (const deadline = Date.now() + 8000; Date.now() < deadline;) {
 const after = lib.currentStore();
 const overview = await conn.call("get_collection_overview");
 const summary = (s) => ({ source: s.source, maxModified: s.manifest.maxModified, apiBase: s.manifest.apiBase,
-  items: s.items.map((i) => i.title), persons: s.persons.map((p) => p.name), ...(s.semantic ? { semantic: s.semantic.source.tag } : {}) });
+  items: s.items.map((i) => i.title), persons: s.persons.map((p) => p.name), ...(s.semantic ? { semantic: s.semantic.source.tag } : {}),
+  ...(s.manifest.siteUrl ? { siteUrl: s.manifest.siteUrl } : {}) });
 const out = { refresh, swapped: after !== before, warm: after.isBuilt("entity-graph"), ensureReturnsCurrent: (await lib.ensureStore()) === after,
-  before: summary(before), after: summary(after), counts: overview.counts, data_snapshot: overview.data_snapshot };
+  before: summary(before), after: summary(after), counts: overview.counts, data_snapshot: overview.data_snapshot,
+  amira_url: (await conn.call("search_research_items", { limit: 1 })).results[0]?.amira_url,
+  dataset_url: JSON.parse((await conn.client.readResource({ uri: "amira://dataset" })).contents[0].text).url };
 await conn.close();
 process.stdout.write(JSON.stringify(out) + "\\n"); // then exit naturally: nothing may be left running
 `;
@@ -303,8 +309,47 @@ test("a fresh probe skips the crawl and still records a success", { timeout: 20_
   assert.equal(report.after.source, "bundled");
   assert.equal(report.refresh.error_class, null);
   assert.match(report.refresh.last_success, ISO);
-  // Probe only: the items and item-set freshness requests, nothing else.
-  assert.deepEqual(stub.paths(), ["/api/items", "/api/item_sets"]);
+  // Probe only: the items and item-set freshness requests and the site's URL, nothing else.
+  assert.deepEqual(stub.paths(), ["/api/items", "/api/item_sets", "/api/sites/1"]);
+  // No site URL published (DRE Site URLs absent): pages keep core's /s/<slug> form.
+  assert.ok(report.amira_url.startsWith(`${stub.base}/s/amira/item/`), report.amira_url);
+  assert.equal(report.dataset_url, `${stub.base}/s/amira`);
+});
+
+test("a site that moved is recrawled, and every page URL follows the address Omeka publishes", { timeout: 40_000 }, async (t) => {
+  // Every freshness signal matches the bundled snapshot; only the site's public
+  // base differs, so the refresh must recrawl to record the new one.
+  const fresh = { itemSetsSignature: JSON.stringify([1, SETS_MODIFIED]) };
+  for (const [published, base] of [
+    ["{BASE}/amira", "{BASE}/amira"], // /s/ dropped: data.…/amira/item/5
+    ["{BASE}/", "{BASE}"], // the root of the primary host: data.…/item/5
+    ["https://wm2w.example/", "https://wm2w.example"], // a host of its own
+  ]) {
+    await t.test(published, async () => {
+      const stub = await startStub({ maxModified: FIXTURE_MAX_MODIFIED, total: 25 });
+      t.after(() => stub.close());
+      stub.state.siteUrl = published.replace("{BASE}", stub.base);
+      const expected = base.replace("{BASE}", stub.base);
+      const { report, stderr, cacheSnapshotDir } = await runChild(stub, { manifest: fresh });
+      assert.equal(report.swapped, true, `a moved site is stale:\n${stderr}`);
+      assert.equal(report.before.siteUrl, undefined, "the bundled snapshot predates the module");
+      assert.equal(report.after.siteUrl, expected, "recorded without a trailing slash");
+      assert.equal((await lib.loadSnapshot(cacheSnapshotDir)).manifest.siteUrl, expected, "recorded in the snapshot's provenance");
+      assert.equal(report.amira_url, `${expected}/item/7002`);
+      assert.equal(report.dataset_url, expected);
+      assert.ok(stderr.split(/\r?\n/).some((line) => line.endsWith(`site URL: ${expected}`)), stderr);
+    });
+  }
+});
+
+test("a site URL that is not an absolute http(s) URL fails the refresh; the old snapshot keeps serving", { timeout: 20_000 }, async (t) => {
+  const stub = await startStub({ maxModified: REMOTE_MODIFIED, total: 3 });
+  t.after(() => stub.close());
+  stub.state.siteUrl = "/amira";
+  const { report } = await runChild(stub);
+  assert.equal(report.swapped, false);
+  assert.equal(report.refresh.error_class, "refresh_failed");
+  assert.ok(report.amira_url.startsWith(`${stub.base}/s/amira/item/`), report.amira_url);
 });
 
 test("an old snapshot is fully refreshed even when every probe signal matches", { timeout: 20_000 }, async (t) => {
@@ -331,7 +376,7 @@ test("probeRemote reads both freshness signals from a real HTTP API", async (t) 
   const stub = await startStub({ maxModified: REMOTE_MODIFIED, total: 42 });
   t.after(() => stub.close());
   assert.deepEqual(await lib.probeRemote(stub.api), {
-    maxModified: REMOTE_MODIFIED, totalItems: 42, totalItemSets: 1, itemSetsSignature: JSON.stringify([1, SETS_MODIFIED]),
+    maxModified: REMOTE_MODIFIED, totalItems: 42, totalItemSets: 1, itemSetsSignature: JSON.stringify([1, SETS_MODIFIED]), siteUrl: null,
   });
   // Both freshness probes scope to the target site, not the whole instance.
   const itemProbes = () => stub.requests.filter((r) => r.path === "/api/items" && r.params.get("sort_by") === "modified");

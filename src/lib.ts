@@ -10,10 +10,10 @@ export { fold, foldCached, foldedIndexOf } from "./text.js";
 export { ensureStore, currentStore, chooseInitial, DataStore, withStore } from "./data.js";
 export { warmIndexes } from "./warm.js";
 export {
-  carryEnrichments, crawlSnapshot, fetchJSON, fetchSemanticRelease, isStale, loadSnapshot, probeCuratorAuth, probeRemote, readFingerprints, readManifest,
+  carryEnrichments, crawlSnapshot, fetchJSON, fetchSemanticRelease, fetchSiteUrl, isStale, loadSnapshot, probeCuratorAuth, probeRemote, readFingerprints, readManifest,
   readSnapshotPointer, snapshotFingerprints, writeSnapshot, writeSnapshotAtomic,
 } from "./snapshot.js";
-export { itemUrl, itemUrlOrNull } from "./urls.js";
+export { FALLBACK_SITE_URL, itemSetUrl, itemUrl, itemUrlOrNull, normalizeSiteUrl, siteUrl, siteUrlOf } from "./urls.js";
 export { generateItemCitation } from "./citation.js";
 export { createAmiraServer } from "./mcpServer.js";
 export { sdkLogger } from "./sdkLogger.js";

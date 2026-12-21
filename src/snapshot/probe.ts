@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { FULLTEXT_SOURCE } from "../fulltextMaps.js";
 import { systemDate, type OmekaItem } from "../omekaJSON.js";
 import { SNAPSHOT_SCHEMA_VERSION, type SnapshotManifest } from "../types.js";
+import { normalizeSiteUrl, SITE_URL_FIELD } from "../urls.js";
 import { fetchJSON } from "./http.js";
 
 /** Said when the authentication probe fails; quotes no secret. */
@@ -30,10 +31,38 @@ export async function probeCuratorAuth(apiBase: string, signal?: AbortSignal, pr
   }
 }
 
-/** One-request freshness probe: max o:modified + item total of the AMIRA site (D11).
- * Scoped by site, not instance-wide: items of another site (the ICDL
- * bibliography) never trigger a recrawl or change the recorded total. */
-export interface RemoteProbe { maxModified: string | null; totalItems: number; itemSetsSignature?: string; totalItemSets?: number }
+/**
+ * The site's public base URL as DRE Site URLs publishes it on
+ * `/api/sites/<siteId>` (`o-module-dre-site-urls:url`), normalised (src/urls.ts);
+ * null when the module is not installed (the field is absent) or the site is
+ * not visible to this request (404). Any other failure, or a value that is not
+ * an absolute http(s) URL, throws: a snapshot never records a base it cannot use.
+ */
+export async function fetchSiteUrl(apiBase: string, signal?: AbortSignal, siteId = config.siteId): Promise<string | null> {
+  let body: unknown;
+  try {
+    ({ body } = await fetchJSON<unknown>(`${apiBase}/sites/${siteId}`, signal));
+  } catch (err) {
+    if ((err as { status?: number }).status === 404) return null;
+    throw err;
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) throw new Error(`Omeka site ${siteId} probe returned no site`);
+  const raw = (body as Record<string, unknown>)[SITE_URL_FIELD];
+  if (raw === undefined || raw === null) return null;
+  const url = normalizeSiteUrl(raw);
+  if (!url) throw new Error(`Omeka site ${siteId} publishes an invalid ${SITE_URL_FIELD}`);
+  return url;
+}
+
+/** Freshness probe: max o:modified + item total of the AMIRA site (D11), the
+ * item-set signature, and the site's public base URL. Scoped by site, not
+ * instance-wide: items of another site (the ICDL bibliography) never trigger a
+ * recrawl or change the recorded total. */
+export interface RemoteProbe {
+  maxModified: string | null; totalItems: number; itemSetsSignature?: string; totalItemSets?: number;
+  /** `fetchSiteUrl`: null when no site URL is published; absent from probes built without it. */
+  siteUrl?: string | null;
+}
 export async function probeRemote(apiBase: string, signal?: AbortSignal, siteId = config.siteId): Promise<RemoteProbe> {
   const { body, total } = await fetchJSON<OmekaItem[]>(
     `${apiBase}/items?site_id=${siteId}&sort_by=modified&sort_order=desc&per_page=1`, signal,
@@ -45,8 +74,10 @@ export async function probeRemote(apiBase: string, signal?: AbortSignal, siteId 
   if (!Array.isArray(sets.body) || !Number.isSafeInteger(sets.total) || sets.total < 0 || (sets.total > 0 && !sets.body[0])) {
     throw new Error("Omeka item-set freshness probe returned an invalid item list or total-results header");
   }
+  const siteUrl = await fetchSiteUrl(apiBase, signal, siteId);
   return { maxModified: body[0] ? systemDate(body[0], "o:modified") : null, totalItems: total,
-    totalItemSets: sets.total, itemSetsSignature: JSON.stringify([sets.total, sets.body[0] ? systemDate(sets.body[0], "o:modified") : null]) };
+    totalItemSets: sets.total, itemSetsSignature: JSON.stringify([sets.total, sets.body[0] ? systemDate(sets.body[0], "o:modified") : null]),
+    siteUrl };
 }
 
 /** True when the local manifest is older than what the probe reports. */
@@ -56,6 +87,9 @@ export function isStale(local: SnapshotManifest, probe: RemoteProbe): boolean {
   if (probe.itemSetsSignature !== undefined && local.itemSetsSignature !== probe.itemSetsSignature) return true;
   if (probe.maxModified && (!local.maxModified || probe.maxModified > local.maxModified)) return true;
   if (local.totalItemsOnInstance != null && probe.totalItems !== local.totalItemsOnInstance) return true;
+  // The site moved (DRE Site URLs installed, removed or reconfigured): every
+  // amira_url of the snapshot would name the old address, so recrawl to record the new one.
+  if (probe.siteUrl !== undefined && normalizeSiteUrl(local.siteUrl) !== probe.siteUrl) return true;
   // A full-text map from an older pin: the release moved the pin, so fetch the new files.
   if (local.fulltextMaps && local.fulltextMaps.tag !== FULLTEXT_SOURCE.tag) return true;
   return false;

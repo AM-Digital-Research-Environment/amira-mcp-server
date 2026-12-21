@@ -13,9 +13,11 @@ export { envValue, isTemplatePlaceholder } from "./env.js";
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Public base URL of the Omeka S instance (site `amira`). ALL citations point at
- * its item pages, and the optional live refresh reads its public REST API at
- * `<base>/api`. Reads are anonymous — no key, database, or VPN.
+ * Public base URL of the Omeka S instance: its primary host. Citations point at
+ * the site's item pages, under the base Omeka publishes for the site when it
+ * publishes one (src/urls.ts), else under `<base>/s/<slug>`; admin, IIIF and
+ * file links stay here, and the optional live refresh reads its public REST API
+ * at `<base>/api`. Reads are anonymous — no key, database, or VPN.
  *
  * AMIRA_DASHBOARD_BASE is the pre-1.0 name of this setting; it is honoured with
  * a deprecation warning for one minor version (D12).
@@ -165,7 +167,8 @@ export const DEFAULT_CURATOR_URL = "https://data.africamultiple.uni-bayreuth.de/
  */
 export function loadConfig(env: Env) {
   const siteBase = resolveSiteBase(env);
-  /** Omeka S site slug — item pages live at `<base>/s/<slug>/item/<o:id>`. */
+  /** Omeka S site slug: item pages live at `<base>/s/<slug>/item/<o:id>` unless Omeka publishes
+   * the site's own base URL (DRE Site URLs; src/urls.ts). */
   const siteSlugSetting = envValue("AMIRA_SITE_SLUG", env) ?? null;
   const siteSlug = siteSlugSetting ?? "amira";
   /** Public REST API root: the instance's identity (snapshot manifest, cache

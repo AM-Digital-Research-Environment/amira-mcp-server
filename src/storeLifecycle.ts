@@ -20,6 +20,7 @@ import {
 } from "./snapshot.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setFoldCacheProvider } from "./text.js";
+import { setSiteUrlProvider } from "./urls.js";
 import * as path from "node:path";
 import fs from "node:fs/promises";
 import { assertSnapshotSource, snapshotCacheDir } from "./snapshotIdentity.js";
@@ -46,6 +47,8 @@ export function scopedStore(): DataStore | undefined {
   return storeScope.getStore();
 }
 setFoldCacheProvider(() => (storeScope.getStore() ?? current)?.folds);
+// Page URLs follow the site URL the served snapshot recorded (src/urls.ts).
+setSiteUrlProvider(() => (storeScope.getStore() ?? current)?.manifest.siteUrl);
 let loading: Promise<DataStore> | null = null;
 let refreshInFlight: Promise<void> | null = null;
 let refreshTimer: ReturnType<typeof setInterval> | null = null;

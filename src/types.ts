@@ -465,6 +465,12 @@ export interface SnapshotManifest {
   /** Omeka site id the snapshot was crawled for (`AMIRA_SITE_ID`). Absent in
    * snapshots written before 1.47.0, which are site 1. */
   siteId?: number;
+  /** Public base URL of the site's pages, as DRE Site URLs publishes it
+   * (`o-module-dre-site-urls:url` on `/api/sites/<siteId>`), normalised without a
+   * trailing slash. Absent when the module was not installed at crawl time (and
+   * in older snapshots): pages are then `<AMIRA_SITE_BASE>/s/<AMIRA_SITE_SLUG>`
+   * (src/urls.ts). Every `amira_url` is built from it at request time; none is stored. */
+  siteUrl?: string;
   /** Access mode of the crawl that wrote the snapshot (#26). Absent in snapshots
    * written before curator mode, which are public. Each mode refuses the other's. */
   access?: "public" | "curator";

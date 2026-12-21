@@ -13,7 +13,7 @@
 export { fetchJSON } from "./snapshot/http.js";
 export { crawlSnapshot, type CrawlOutput } from "./snapshot/crawl.js";
 export { carryEnrichments, fetchFulltextMaps, fetchSemanticRelease } from "./snapshot/enrichments.js";
-export { isStale, KEY_NOT_ACCEPTED, probeCuratorAuth, probeRemote, type RemoteProbe } from "./snapshot/probe.js";
+export { fetchSiteUrl, isStale, KEY_NOT_ACCEPTED, probeCuratorAuth, probeRemote, type RemoteProbe } from "./snapshot/probe.js";
 export {
   loadSnapshot, readFingerprints, readManifest, readSnapshotPointer, snapshotFingerprints, writeSnapshot, writeSnapshotAtomic,
   type Fingerprint, type Fingerprints,

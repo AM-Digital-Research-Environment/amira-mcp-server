@@ -17,10 +17,10 @@ import { z } from "zod";
 import { ensureStore, UNIVERSITY_LABELS, withStore, type DataStore } from "./data.js";
 import { allowDescriptive, allowStructured, exposureMessage } from "./exposure.js";
 import { guidanceEnabled } from "./guidance.js";
-import { API_BASE, SITE_BASE, SITE_SLUG, config } from "./config.js";
+import { API_BASE, config } from "./config.js";
 import { curatorText, curatorValue, visibilityCounts } from "./tools/curator.js";
 import { snapshotId } from "./snapshotIdentity.js";
-import { itemUrl } from "./urls.js";
+import { itemUrl, siteUrlOf } from "./urls.js";
 import { collectionFields, collectionsOfItem, itemsOfCollection, resolveCollection } from "./collections.js";
 import { creditLabel, mediaTypes, refLabels } from "./matching.js";
 import { researchFilterError, researchFilters, selectResearchItems } from "./researchItemQuery.js";
@@ -220,7 +220,7 @@ function datasetDescription(store: DataStore): Record<string, unknown> {
         ? "in its Omeka S instance, public and private records together, as AMIRA curators see them. "
         : "on its public Omeka S site. ") +
       "This description covers one snapshot served by the AMIRA MCP server.",
-    url: `${SITE_BASE}/s/${SITE_SLUG}`,
+    url: siteUrlOf(store.manifest.siteUrl),
     identifier: snapshotId(store.manifest),
     version: store.manifest.fetchedAt,
     dateModified: store.manifest.maxModified,

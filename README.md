@@ -617,10 +617,10 @@ rather than given an invented label. Group ids are renumbered per build
 | `AMIRA_SEMANTIC_RELEASE` | — | `latest` | Corpus-vector release for `get_similar_items`: `latest` (the newest build that verifies), a pinned tag such as `semantic-embeddings-v1-35`, or `off`. `GITHUB_TOKEN` / `GH_TOKEN`, when set, is sent to `api.github.com` only, to list releases |
 | `AMIRA_TOOL_PROFILE` | — | `full` | `full`, `research`, `discovery`, or `visualization`; restart to change |
 | `AMIRA_CACHE_DIR` | Refreshed-data cache directory | `~/.amira-mcp/cache` | Where refreshed snapshots are stored |
-| `AMIRA_SITE_BASE` | Site base URL (advanced) | `https://data.africamultiple.uni-bayreuth.de` | Base for citations + refresh (`AMIRA_DASHBOARD_BASE` is honoured with a deprecation warning) |
+| `AMIRA_SITE_BASE` | Site base URL (advanced) | `https://data.africamultiple.uni-bayreuth.de` | The primary host: the API the refresh reads, and admin, IIIF and file links. Page links (`amira_url`) use the site URL Omeka publishes, else `AMIRA_SITE_BASE/s/AMIRA_SITE_SLUG` (`AMIRA_DASHBOARD_BASE` is honoured with a deprecation warning) |
 | `AMIRA_API_BASE` | — | `AMIRA_SITE_BASE/api` | Where the crawl and refresh fetch the API from: the full API URL including `/api`, e.g. `http://web/api` beside Omeka. Links still use `AMIRA_SITE_BASE`; URLs Omeka builds from the internal host are rewritten to it, and the snapshot identity stays the public API. Must be an absolute http(s) URL, or the server refuses to start |
 | `AMIRA_FETCH_UNAVAILABLE_SECONDS` | — | `120` | How long a crawl or freshness probe keeps retrying a request while the API looks down for a restart (HTTP 502/503/504, refused or reset connection), so a build or refresh outlives a redeploy. Other transient errors are retried four times. `0` gives every error the four-attempt limit |
-| `AMIRA_SITE_SLUG` | — | `amira` | Omeka site slug used in `amira_url`, `amira://dataset` and overview metadata (validated at startup) |
+| `AMIRA_SITE_SLUG` | — | `amira` | Omeka site slug, used in `amira_url` and `amira://dataset` only while Omeka publishes no site URL (DRE Site URLs not installed), and in overview metadata (validated at startup) |
 | `AMIRA_SITE_ID` | — | `1` | Omeka id of the target site (validated at startup). Every item corpus, item-set, media, freshness-probe and curator read is scoped to it, and non-default sites get an isolated snapshot cache partition, so other sites on the instance (e.g. ICDL) neither trigger recrawls nor leak |
 | `AMIRA_EXCLUDE_ITEM_SET_IDS` | — | empty | Optional comma-separated item-set ids within the site to leave out of the `item_sets` corpus and `list_collections` (`0` or `none` excludes nothing) |
 | `AMIRA_DATA_DIR` | — | bundled `data/` | Override the bundled snapshot path (dev) |
@@ -719,7 +719,13 @@ session. `npm run weigh` measures both and the baseline records them.
   publication; the freshest manifest wins at startup (an old cache can never
   shadow a newer bundled snapshot).
 - **Citations** are uniform: every entity is an Omeka item, so every record
-  carries `amira_url = <site>/s/amira/item/<o:id>`.
+  carries `amira_url = <site>/item/<o:id>`. `<site>` is the public base URL
+  Omeka publishes for the AMIRA site (`o-module-dre-site-urls:url` on
+  `/api/sites/<AMIRA_SITE_ID>`, from the DRE Site URLs module), read on each
+  crawl and freshness probe and recorded in the snapshot manifest as
+  `siteUrl`; a change recrawls. Without the module it is core's
+  `<AMIRA_SITE_BASE>/s/<AMIRA_SITE_SLUG>`. Admin, IIIF, file and API URLs stay
+  on `AMIRA_SITE_BASE`.
 - **Accent-insensitive matching everywhere** (`src/text.ts`). The collection is
   francophone-Africa-heavy and its authority records are not consistently
   accented against the free text — "Côte d'Ivoire" is the subject heading while

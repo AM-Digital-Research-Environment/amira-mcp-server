@@ -5,6 +5,28 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+- **Page links follow the address Omeka publishes for the site.** With the
+  DRE Site URLs module, AMIRA may drop `/s/` (`…/amira/item/5`), sit at the
+  root of its host (`…/item/5`) or move to a host of its own, and every site
+  on `/api/sites/<id>` carries its public base as
+  `o-module-dre-site-urls:url`. Each crawl and freshness probe now reads it
+  for `AMIRA_SITE_ID`, and the snapshot manifest records it as `siteUrl`
+  (normalised, without a trailing slash). Every `amira_url`, item-set page
+  and the `amira://dataset` URL are built from the served snapshot's
+  `siteUrl`; no snapshot stores page URLs, so nothing goes stale. A probe
+  that finds a different base (the module installed, reconfigured or
+  removed) recrawls, so the served links always name the real address.
+  Without the field, pages keep core's
+  `<AMIRA_SITE_BASE>/s/<AMIRA_SITE_SLUG>`. Admin, IIIF, file and API URLs
+  stay on `AMIRA_SITE_BASE`. A published value that is not an absolute
+  http(s) URL fails the refresh and the current snapshot keeps serving.
+- **Curator mode recognises every page form.** The rewrite that turns a
+  private record's public URL into its admin page matches pages under the
+  recorded base (either scheme, a root-hosted site and a site on its own
+  host included) and the old `/s/<slug>/…` form on the primary host.
+
 ## 1.48.0 — 2026-12-18
 
 - **MCP TypeScript SDK 2.6.0** (`@modelcontextprotocol/server` and `/client`

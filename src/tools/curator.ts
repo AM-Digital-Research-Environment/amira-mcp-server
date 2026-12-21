@@ -32,7 +32,7 @@
 import { SITE_BASE, SITE_SLUG } from "../config.js";
 import { allowFullText } from "../exposure.js";
 import type { DataStore } from "../data.js";
-import { adminItemSetUrl, adminItemUrl, adminMediaUrl } from "../urls.js";
+import { adminItemSetUrl, adminItemUrl, adminMediaUrl, siteUrlOf } from "../urls.js";
 import { PRIVATE_CITATION_NOTE, RESTRICTED_NOTE, type RestrictedValues } from "../visibility.js";
 import { PAGE_CHAR_BUDGET } from "./pagination.js";
 import { CHARACTER_LIMIT, scrub } from "./responses.js";
@@ -189,30 +189,60 @@ export function visibilityCounts(store: DataStore): Record<string, unknown> {
 }
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** The public site under either scheme (Omeka builds URLs from the request, so `http://` copies exist). */
+/** The primary host under either scheme (Omeka builds URLs from the request, so `http://` copies exist). */
 const SITE_HOST = SITE_BASE.replace(/^https?:\/\//, "");
 const ROOT = `https?://${escapeRe(SITE_HOST)}`;
-const PAGE = `/s/${escapeRe(SITE_SLUG)}/(item|item-set|media)/(\\d+)`;
 /**
  * Path segments after a IIIF id (`/manifest`, `/canvas/p1`, an image request's
  * `/0,0,512,512/max/0/default.jpg`): a comma only before a digit, so the comma
  * of a CSV row or a sentence is not taken for part of the URL.
  */
 const IIIF_TAIL = "(?:/(?:[A-Za-z0-9_.~%=+:!-]|,(?=\\d))*)*";
-/** Every URL form that names one resource: its public page, its API URL, a IIIF URL under its id, a file. */
-const ANY_URL = new RegExp(
-  `${ROOT}(?:${PAGE}(?!\\d)|/api/(items|item_sets|media)/(\\d+)(?!\\d)|/iiif/3/(?:(collection)/)?(\\d+)(?!\\d)(${IIIF_TAIL})` +
-  `|/files/[A-Za-z0-9_-]+/([^\\s"'<>?#/\\\\]+))`, "g");
 /** Punctuation that may end a sentence, a CSV field or a bracket right after a URL. */
 const URL_END = /[.,;:!)\]}*|]/;
-const PUBLIC_URL_EXACT = new RegExp(`^${ROOT}${PAGE}$`);
+
+/** How a record's URLs are recognised for one site base (src/urls.ts). */
+interface UrlPatterns {
+  /** Hosts a URL worth rewriting may name: the primary host and the site's own. */
+  hosts: string[];
+  /** Every URL form that names one resource: its public page, its API URL, a IIIF URL under its id, a file. */
+  anyUrl: RegExp;
+  /** A string that is exactly a record's public page. */
+  publicExact: RegExp;
+}
+
+const patternsByBase = new Map<string, UrlPatterns>();
+/**
+ * The URL patterns for the site whose pages start at `siteBase`. A public page
+ * is `<siteBase>/(item|item-set|media)/<id>` under either scheme, whatever the
+ * base: core's `<host>/s/<slug>`, DRE Site URLs' `<host>/<slug>`, the root of
+ * the primary host or a host of the site's own. Core's `/s/<slug>` on the
+ * primary host is always recognised too: the module redirects it, and text
+ * written before a move still names it. API, IIIF and file URLs stay on the
+ * primary host.
+ */
+function urlPatterns(siteBase: string): UrlPatterns {
+  const known = patternsByBase.get(siteBase);
+  if (known) return known;
+  const site = siteBase.replace(/^https?:\/\//, "");
+  const page = `(?:https?://${escapeRe(site)}|${ROOT}/s/${escapeRe(SITE_SLUG)})/(item|item-set|media)/(\\d+)`;
+  const patterns: UrlPatterns = {
+    hosts: [...new Set([SITE_HOST, site].map((h) => h.replace(/\/.*$/, "")))],
+    anyUrl: new RegExp(
+      `${page}(?!\\d)|${ROOT}(?:/api/(items|item_sets|media)/(\\d+)(?!\\d)|/iiif/3/(?:(collection)/)?(\\d+)(?!\\d)(${IIIF_TAIL})` +
+      `|/files/[A-Za-z0-9_-]+/([^\\s"'<>?#/\\\\]+))`, "g"),
+    publicExact: new RegExp(`^${page}$`),
+  };
+  patternsByBase.set(siteBase, patterns);
+  return patterns;
+}
 const IIIF_EXACT = new RegExp(`^${ROOT}/iiif/3/(?:(collection)/)?(\\d+)(?:/manifest)?$`);
 
 type Kind = "item" | "item-set" | "media";
 
-function parsePublicUrl(url: unknown): { kind: Kind; id: number } | null {
+function parsePublicUrl(url: unknown, ctx: Ctx): { kind: Kind; id: number } | null {
   if (typeof url !== "string") return null;
-  const m = PUBLIC_URL_EXACT.exec(url);
+  const m = ctx.urls.publicExact.exec(url);
   return m ? { kind: m[1] as Kind, id: Number(m[2]) } : null;
 }
 
@@ -220,6 +250,8 @@ const adminUrl = (kind: Kind, id: number): string =>
   (kind === "item-set" ? adminItemSetUrl(id) : kind === "media" ? adminMediaUrl(id) : adminItemUrl(id));
 
 interface Ctx extends Indexes {
+  /** URL patterns for the served snapshot's site base. */
+  urls: UrlPatterns;
   /** Window options for the restricted full text, when the tool pages full texts. */
   window: { field: WindowField; include?: boolean; offset?: number; maxChars?: number } | null;
 }
@@ -253,8 +285,8 @@ function privateFileInText(file: string, ctx: Ctx): string | null {
 
 /** Every URL of a private resource in `text`, replaced by its admin URL. */
 function rewriteUrls(text: string, ctx: Ctx): string {
-  if (!text.includes(SITE_HOST)) return text;
-  return text.replace(ANY_URL, (url, page?: string, pageId?: string, api?: string, apiId?: string, iiif?: string, iiifId?: string,
+  if (!ctx.urls.hosts.some((host) => text.includes(host))) return text;
+  return text.replace(ctx.urls.anyUrl, (url, page?: string, pageId?: string, api?: string, apiId?: string, iiif?: string, iiifId?: string,
     iiifTail?: string, file?: string) => {
     if (file !== undefined) return privateFileInText(file, ctx) ?? url;
     const id = Number(pageId ?? apiId ?? iiifId);
@@ -395,8 +427,8 @@ function walk(value: unknown, ctx: Ctx, depth: number): unknown {
   if (Array.isArray(value)) return value.map((v) => walk(v, ctx, depth + 1));
   if (!isPlain(value)) return value;
   // A record is cited by its `amira_url`, or (search rows, fetch documents) by a `url` that is exactly its page.
-  const citesBy = "amira_url" in value ? "amira_url" : parsePublicUrl(value.url) ? "url" : null;
-  const cited = citesBy ? parsePublicUrl(value[citesBy]) : null;
+  const citesBy = "amira_url" in value ? "amira_url" : parsePublicUrl(value.url, ctx) ? "url" : null;
+  const cited = citesBy ? parsePublicUrl(value[citesBy], ctx) : null;
   const citedVis = cited ? lookup(ctx, cited.id) : undefined;
   // The record's own id, when it differs from the page it cites (a collection
   // cites its project's page): the most restrictive of the two wins. Rows of
@@ -412,7 +444,7 @@ function walk(value: unknown, ctx: Ctx, depth: number): unknown {
       continue;
     }
     if (key.endsWith("_amira_url")) {
-      const ref = parsePublicUrl(v);
+      const ref = parsePublicUrl(v, ctx);
       if (ref && lookup(ctx, ref.id) === "private") {
         out[`${key.slice(0, -"amira_url".length)}admin_url`] = adminUrl(ref.kind, ref.id);
         continue;
@@ -470,6 +502,7 @@ function contextFor(store: DataStore, tool: string | null, args: unknown): Ctx {
   const num = (v: unknown) => (typeof v === "number" ? v : undefined);
   return {
     ...indexes(store),
+    urls: urlPatterns(siteUrlOf(store.manifest.siteUrl)),
     window: field
       ? { field, include: a[`include_${field}`] === true, offset: num(a[`${field}_offset`]), maxChars: num(a[`${field}_max_chars`]) }
       : null,

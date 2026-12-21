@@ -143,7 +143,7 @@ and the June 2026 migration. Source comments cite them by number.
 |---|---|
 | D1 | Package, extension, artifact and repository are named `amira-mcp-server` (renamed from `africa-multiple-mcp-server` in June 2026). |
 | D2 | **Offline-first.** A build-time snapshot from the public Omeka API; no per-call API requests; live refresh is optional (`AMIRA_LIVE_REFRESH`). |
-| D3 | The citation field is **`amira_url`** = `https://data.africamultiple.uni-bayreuth.de/s/amira/item/<o:id>`. |
+| D3 | The citation field is **`amira_url`** = `<site>/item/<o:id>`: `<site>` is the base Omeka publishes for the AMIRA site (DRE Site URLs' `o-module-dre-site-urls:url`), else `https://data.africamultiple.uni-bayreuth.de/s/amira`. |
 | D4 | Dedicated `search_podcasts` / `search_videos` tools, not overloaded into research items. |
 | D5 | Dashboard URLs are dropped entirely, not redirected. |
 | D6 | Subjects and tags form one subject facet (Omeka stores both as `dcterms:subject`). Since 1.19, `vocabulary=lcsh\|tag` tells them apart without splitting the facet. |

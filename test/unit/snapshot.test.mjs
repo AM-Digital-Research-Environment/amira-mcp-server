@@ -84,6 +84,8 @@ function mockCrawl(t, { changes = false, duplicates = false, missingTotal = fals
   mockFetch(t, async (url) => {
     const u = new URL(url);
     requests.push(u);
+    // The site itself: DRE Site URLs not installed, so no public base URL.
+    if (u.pathname.endsWith("/sites/1")) return new Response(JSON.stringify({ "o:id": 1, "o:slug": "amira" }));
     const isProbe = u.searchParams.get("sort_by") === "modified" && u.pathname.endsWith("/items");
     if (isProbe) probes++;
     const date = changes && probes > 1 ? "2026-09-10T00:00:00+00:00" : "2026-09-09T00:00:00+00:00";

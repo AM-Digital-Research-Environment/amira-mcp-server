@@ -37,6 +37,7 @@ import {
   type University,
 } from "../types.js";
 import { fetchFulltextMaps, fetchSemanticRelease } from "./enrichments.js";
+import { FALLBACK_SITE_URL } from "../urls.js";
 import { fetchJSON, sleep } from "./http.js";
 import { probeCuratorAuth, probeRemote } from "./probe.js";
 
@@ -169,6 +170,7 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
   // (a key revoked mid-crawl would otherwise mix anonymous pages in).
   if (access === "curator") await probeCuratorAuth(fetchBase, signal);
   const before = await probeRemote(fetchBase, signal, siteId);
+  log(before.siteUrl ? `site URL: ${before.siteUrl}` : `site URL: none published (DRE Site URLs absent); pages at ${FALLBACK_SITE_URL}`);
   const labels = await fetchPropertyLabels(fetchBase, signal);
   const classTerms = new Map<number, string>();
   const ctx: TransformContext = {
@@ -279,7 +281,8 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
 
   const probe = await probeRemote(fetchBase, signal, siteId);
   if (access === "curator") await probeCuratorAuth(fetchBase, signal);
-  if (before.maxModified !== probe.maxModified || before.totalItems !== probe.totalItems || before.itemSetsSignature !== probe.itemSetsSignature) {
+  if (before.maxModified !== probe.maxModified || before.totalItems !== probe.totalItems || before.itemSetsSignature !== probe.itemSetsSignature ||
+      before.siteUrl !== probe.siteUrl) {
     throw new Error("Omeka items changed during the crawl; keeping the previous snapshot. Retry after the upstream sync finishes.");
   }
   // CPU only (no requests), so it runs after the consistency window closes.
@@ -290,6 +293,7 @@ export async function crawlSnapshot(apiBase: string, log: (msg: string) => void 
     fetchedAt: new Date().toISOString(),
     apiBase,
     siteId,
+    ...(probe.siteUrl ? { siteUrl: probe.siteUrl } : {}),
     access,
     ...(privateItemIds ? { privateItemIds } : {}),
     // Compare like with like: the runtime probe covers ALL items of the site, including

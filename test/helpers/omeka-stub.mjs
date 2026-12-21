@@ -232,6 +232,9 @@ export async function startOmekaStub(state = {}) {
         return reply(200, page === 1 ? [{ "o:term": "marcrel:col", "o:label": "Collector" }] : []);
       case "/api/resource_classes/1":
         return reply(200, { "o:id": 1, "o:term": "fabio:WorkingPaper" });
+      case "/api/sites/1":
+        // `state.siteUrl` is the base DRE Site URLs publishes (`{{BASE}}` becomes the request's host); unset, the module is absent.
+        return reply(200, { "o:id": 1, "o:slug": "amira", ...(state.siteUrl !== undefined ? { "o-module-dre-site-urls:url": state.siteUrl } : {}) });
       default:
         return reply(404, {});
     }
