@@ -1,7 +1,7 @@
 # MCP Apps development and source data
 
 One self-contained `text/html;profile=mcp-app` resource, `ui://amira/app.html`,
-renders the views of seven tools. The official `@modelcontextprotocol/ext-apps` 2.0.4
+renders the views of seven tools. The official `@modelcontextprotocol/ext-apps` 2.2.0
 SDK is bundled into it once; there are no external scripts, styles, fonts, tiles or
 network data dependencies. The SDK uses the published 2026-01-26 Apps wire protocol.
 Server transport protocol versions are negotiated separately.
@@ -12,7 +12,7 @@ Server transport protocol versions are negotiated separately.
 | `sections` | `list_research_sections` | Funding-phase timeline and table alternative |
 | `related` | `find_related` | Co-occurrence diagram with distinct corpus counts and publication-only results; for an ILAM article (`entity_type=research_item`) the hub is named by its title and spans its closest articles by full text |
 | `graph` | `get_entity_graph` | Resolve a seed, filter neighbours by type, select a spoke to read its cited evidence, re-centre; shares its selection |
-| `map` | `list_locations` | Country dropdown, place table, keyboard markers, exact-ID item evidence; shares its selection |
+| `map` | `list_locations` | Country dropdown, zoom, drag and an Africa / all-places switch, place table, keyboard markers, exact-ID item evidence; shares its selection |
 | `timeline` | `list_years` | Year-range controls, project dropdown, subject suggestions, shared filters, bucket evidence and paging |
 | `bibliography` | `search_publications` | Search with a language dropdown and author suggestions, persistent selections across pages, export up to 25 records; shares its selection |
 
@@ -52,10 +52,29 @@ it has no title or description.
   closing script tag. A host without `DecompressionStream` shows a one-line notice;
   the tool result in the conversation is unaffected.
 
-The result is 183 KB on the wire, 476 KB decoded. `test/unit/apps.test.mjs`
+The result is 161 KB on the wire, 406 KB decoded. `test/unit/apps.test.mjs`
 fails the build above 300 KB for the resource or 500 KB for the decoded script:
 tripwires for a second SDK copy (about 400 KB) or a regressed locale stub, not
 for an ordinary new view. The build prints both sizes.
+
+## Drawing and keyboard conventions
+
+The shared pieces live in `src/ui/views/_shared.js`:
+
+- **Charts are drawn at their real size.** `fitChart` draws a chart at its
+  holder's width and again when that changes, so one SVG unit is one pixel and
+  text keeps its size on a narrow panel. The ranked bars are HTML. The radial
+  hub of the related and graph views (`hubSvg`) keeps a 680 px minimum width and
+  scrolls, starting at its centre.
+- **A chart is one tab stop.** Its marks carry `data-mark` inside a
+  `data-roving` group: Tab enters and leaves the chart, arrow keys, Home and End
+  move between marks, Enter or Space opens one. On the map, a place reached this
+  way comes into view.
+- **The map opens on Africa** when most of the listed places lie there, else on
+  all of them; the two buttons say how many places each holds. Every marker has
+  an unseen 24 px target beneath all the visible markers.
+- **Colour.** Text on a bar fill is `--on-bar` and a form field's outline is
+  `--field` (`src/ui/shell.ts`), at least 4.5:1 and 3:1 in both themes.
 
 ## Entry point in Claude
 
@@ -197,7 +216,7 @@ storage and resets against the stub bridge.
 ## The view as an image
 
 The bridge registers one tool on the app itself, `get-screenshot`, using
-`App.registerTool`, the pattern of the ext-apps 2.0.4 map example. A host that
+`App.registerTool`, the pattern of the ext-apps 2.2.0 map example. A host that
 lists and calls a view's tools can ask for a PNG of the research-places map or
 the entity graph currently on screen. The PNG shows the filters, the opened place
 (marked on the map) or the selected neighbour, and the theme. The result carries

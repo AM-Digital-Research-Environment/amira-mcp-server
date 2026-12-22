@@ -168,6 +168,7 @@ function share() {
   save();
   const picked = Array.from(selected.values()),
     page = (active.results || []).map(cite);
+  askLabel(picked.length > 0);
   api.shareSelection({
     view: "bibliography",
     summary: picked.length

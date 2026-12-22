@@ -4,9 +4,9 @@
 // tsconfig.views.json and linted by Biome. The trailing `export { render }`
 // makes the file a module for those checks; the page assembler drops it.
 const esc = window.amiraApp.esc;
-const W = 640,
+const MIN_W = 340,
   PAD_L = 150,
-  PAD_R = 58,
+  PAD_R = 46,
   PAD_T = 22,
   ROW = 22,
   GROUP_GAP = 26;
@@ -49,6 +49,7 @@ function render(payload) {
     }
     groups[key].push({ r: r, from: from, to: to });
   });
+  for (const key of order) groups[key].sort((a, b) => a.from - b.from || a.r.name.localeCompare(b.r.name));
   order.sort(); // "AM 1.0 (2019–2032)" sorts before "AM 2.0 (…)"
 
   const plotted = order.reduce(function (n, k) {
@@ -71,116 +72,62 @@ function render(payload) {
   maxY = Math.ceil((maxY + 1) / 2) * 2;
 
   const H = PAD_T + plotted * ROW + order.length * GROUP_GAP + 24;
-  const trackW = W - PAD_L - PAD_R;
-  /** @param {number} y */
-  const x = function (y) {
-    return PAD_L + ((y - minY) / (maxY - minY)) * trackW;
-  };
+  /** The chart, one unit per pixel. @param {number} width */
+  const chart = function (width) {
+    const W = Math.max(MIN_W, width),
+      trackW = W - PAD_L - PAD_R;
+    /** The start of a year; `x(y + 1)` is its end. @param {number} y */
+    const x = (y) => PAD_L + ((y - minY) / (maxY - minY)) * trackW;
+    const out = [
+      `<svg viewBox="0 0 ${W} ${H}" style="min-width:${MIN_W}px" role="img" aria-label="Research sections by funding phase, ${minY} to ${maxY - 1}">`,
+      `<text class="axis" x="${W}" y="${PAD_T - 14}" text-anchor="end">Items</text>`,
+    ];
 
-  const out = [
-    '<svg viewBox="0 0 ' +
-      W +
-      " " +
-      H +
-      '" role="img" ' +
-      'aria-label="Research sections by funding phase, ' +
-      minY +
-      " to " +
-      maxY +
-      '" preserveAspectRatio="xMinYMin meet">',
-  ];
+    // Recessive gridlines at the start of every other year, further apart where
+    // their labels would touch.
+    const every = Math.max(1, Math.ceil(34 / (x(minY + 2) - x(minY)))) * 2;
+    for (let yr = minY; yr < maxY; yr += every) {
+      const at = x(yr).toFixed(1);
+      out.push(
+        `<line class="grid" x1="${at}" y1="${PAD_T - 8}" x2="${at}" y2="${H - 20}"/>`,
+        `<text class="axis" x="${at}" y="${H - 6}" text-anchor="middle">${yr}</text>`,
+      );
+    }
 
-  // Year gridlines every two years, recessive.
-  for (let yr = minY; yr <= maxY; yr += 2) {
-    out.push(
-      '<line class="grid" x1="' +
-        x(yr).toFixed(1) +
-        '" y1="' +
-        (PAD_T - 8) +
-        '" x2="' +
-        x(yr).toFixed(1) +
-        '" y2="' +
-        (H - 20) +
-        '" />',
-    );
-    out.push(
-      '<text class="axis" x="' + x(yr).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + yr + "</text>",
-    );
-  }
+    // "Now" marker: where the cluster currently sits between the two phases.
+    // Under the bars and their counts, at today's place within the year.
+    const today = new Date(),
+      now = today.getFullYear() + today.getMonth() / 12;
+    if (now >= minY && now <= maxY) {
+      const at = x(now).toFixed(1);
+      out.push(
+        `<line class="now" x1="${at}" y1="${PAD_T - 12}" x2="${at}" y2="${H - 20}"/>`,
+        `<text class="nowlab" x="${at}" y="${PAD_T - 14}" text-anchor="middle">now</text>`,
+      );
+    }
 
-  let cy = PAD_T;
-  order.forEach(function (key) {
-    out.push('<text class="phase" x="0" y="' + (cy + 2) + '">' + esc(key) + "</text>");
-    cy += 12;
-    groups[key]
-      .sort(function (a, b) {
-        return a.from - b.from || a.r.name.localeCompare(b.r.name);
-      })
-      .forEach(function (g) {
-        const x0 = x(g.from),
-          x1 = Math.max(x(g.to), x0 + 3);
+    let cy = PAD_T;
+    for (const key of order) {
+      out.push(`<text class="phase" x="0" y="${cy + 2}">${esc(key)}</text>`);
+      cy += 12;
+      for (const g of groups[key]) {
+        const base = cy + ROW / 2 + 3.5,
+          items = g.r.item_count || 0;
+        // Both years are inclusive: a section dated 2019–2025 runs to the end of 2025.
         out.push(
-          '<text class="rowname" x="' +
-            (PAD_L - 8) +
-            '" y="' +
-            (cy + ROW / 2 + 3.5) +
-            '" text-anchor="end">' +
-            esc(g.r.name) +
-            "</text>",
-        );
-        out.push(
-          '<rect class="bar" x="' +
-            x0.toFixed(1) +
-            '" y="' +
-            (cy + 4) +
-            '" width="' +
-            (x1 - x0).toFixed(1) +
-            '" height="' +
-            (ROW - 8) +
-            '" rx="3"><title>' +
-            esc(g.r.name) +
-            ": " +
-            g.from +
-            "–" +
-            g.to +
-            " · " +
-            (g.r.project_count || 0) +
-            " projects · " +
-            (g.r.item_count || 0) +
-            " items</title></rect>",
-        );
-        // Direct-label the item count — the number a reader actually wants.
-        out.push(
-          '<text class="val" x="' +
-            (x1 + 6).toFixed(1) +
-            '" y="' +
-            (cy + ROW / 2 + 3.5) +
-            '">' +
-            (g.r.item_count || 0) +
-            "</text>",
+          `<text class="rowname" x="${PAD_L - 8}" y="${base}" text-anchor="end">${esc(clipText(g.r.name, 26))}</text>`,
+          `<rect class="bar" x="${x(g.from).toFixed(1)}" y="${cy + 4}" width="${(x(g.to + 1) - x(g.from)).toFixed(1)}" height="${ROW - 8}" rx="3">` +
+            `<title>${esc(g.r.name)}: ${g.from}–${g.to} · ${g.r.project_count || 0} projects · ${items} items</title></rect>`,
+          // The item count, the number a reader actually wants, in a column of
+          // its own: at the bar's end it ran into the "now" line.
+          `<text class="val" x="${W}" y="${base}" text-anchor="end">${items}</text>`,
         );
         cy += ROW;
-      });
-    cy += GROUP_GAP - 12;
-  });
-
-  // "Now" marker: where the cluster currently sits between the two phases.
-  const now = new Date().getFullYear();
-  if (now >= minY && now <= maxY) {
-    out.push(
-      '<line class="now" x1="' +
-        x(now).toFixed(1) +
-        '" y1="' +
-        (PAD_T - 12) +
-        '" x2="' +
-        x(now).toFixed(1) +
-        '" y2="' +
-        (H - 20) +
-        '" />',
-    );
-    out.push('<text class="nowlab" x="' + (x(now) + 4).toFixed(1) + '" y="' + (PAD_T - 14) + '">now</text>');
-  }
-  out.push("</svg>");
+      }
+      cy += GROUP_GAP - 12;
+    }
+    return `${out.join("")}</svg>`;
+  };
 
   const tail = undated.length
     ? " " +
@@ -199,12 +146,10 @@ function render(payload) {
     "<h1>Research sections by funding phase</h1>" +
     '<p class="sub">' +
     plotted +
-    " sections plotted; the number after each bar is its digitised item count." +
+    " sections plotted; the number at the end of each row is its digitised item count." +
     tail +
     "</p>" +
-    '<div class="chart">' +
-    out.join("") +
-    "</div>" +
+    '<div class="chart" id="sections-chart"></div>' +
     '<p class="note">The cluster redefined its sections between AM 1.0 and AM 2.0. The AM 2.0 sections are ' +
     "newly seeded, so a near-zero item count there is expected, not missing data.</p>" +
     "<details><summary>All returned section values</summary><table><thead><tr><th>Section</th><th>Dates</th><th>Projects</th><th>Items</th></tr></thead><tbody>" +
@@ -226,6 +171,10 @@ function render(payload) {
       })
       .join("") +
     "</tbody></table></details>";
+  const holder = document.getElementById("sections-chart");
+  fitChart(holder, 640, function (width) {
+    holder.innerHTML = chart(width);
+  });
 }
 
 export { render };

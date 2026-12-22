@@ -38,7 +38,7 @@ import {
 import { itemUrl, itemUrlOrNull } from "../urls.js";
 import { publicationCitation } from "../publicationCitation.js";
 import { publicationExportPage } from "./publicationExport.js";
-import { languagesOf, publicationDidYouMean, publicationFilters, publicationFilterError, selectPublications } from "../publicationQuery.js";
+import { languagesOf, newestFirst, publicationDidYouMean, publicationFilters, publicationFilterError, selectPublications } from "../publicationQuery.js";
 import { keywordPredicate } from "../matching.js";
 import { guidanceEnabled } from "../guidance.js";
 import { queryErrorResult, type ReplyFor } from "./responses.js";
@@ -107,7 +107,7 @@ export function registerPublicationTools(server: Server, tools: ToolMap): void {
       const { records: filtered, fulltextOnly, restrictedOnly } = selectPublications(store, filters);
       if (format) return emptyExportHint(exportLink("publications", format, filters, filtered.length), filtered.length);
 
-      filtered.sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.title.localeCompare(b.title) || a.o_id - b.o_id);
+      filtered.sort(newestFirst);
       const didYouMean = !filtered.length && guidanceEnabled() ? publicationDidYouMean(store, filters) : [];
       const extra = { ...echo, ...filtersEcho(filters), ...(didYouMean.length ? { did_you_mean: didYouMean } : {}) };
       const hint = emptySearchHint(filtered.length, filters);

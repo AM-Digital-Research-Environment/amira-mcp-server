@@ -5,12 +5,13 @@
 // makes the file a module for those checks; the page assembler drops it.
 const esc = window.amiraApp.esc;
 const api = window.amiraApp;
-const W = 720,
-  H = 240,
+const H = 240,
   PAD_L = 40,
   PAD_R = 8,
   PAD_T = 10,
-  PAD_B = 26;
+  PAD_B = 26,
+  /** Narrowest step per bar, in pixels; a chart with more bars than fit scrolls. */
+  MIN_STEP = 3;
 
 /** The chart's loads, and the bar's records: each answers only its latest request (#51). */
 const chartOrder = requestOrder(),
@@ -80,79 +81,46 @@ function render(payload) {
     data.reduce(function (m, d) {
       return Math.max(m, d.n);
     }, 0) || 1;
-  const innerW = W - PAD_L - PAD_R,
-    innerH = H - PAD_T - PAD_B;
-  const step = innerW / data.length;
-  const barW = Math.max(1, step - (step > 6 ? 2 : 0.5)); // 2px surface gap between bars
-
-  const parts = [
-    '<svg viewBox="0 0 ' +
-      W +
-      " " +
-      H +
-      // role="group", not "img": an image hides its focusable bars from screen readers (#59).
-      '" role="group" aria-label="Research items per ' +
-      unit +
-      '" preserveAspectRatio="xMidYMid meet">',
-  ];
-
-  [0, 0.5, 1].forEach(function (f) {
-    const y = PAD_T + innerH - f * innerH;
-    parts.push('<line class="grid" x1="' + PAD_L + '" y1="' + y + '" x2="' + (W - PAD_R) + '" y2="' + y + '" />');
-    parts.push(
-      '<text class="axis" x="' +
-        (PAD_L - 6) +
-        '" y="' +
-        (y + 3) +
-        '" text-anchor="end">' +
-        Math.round(f * max) +
-        "</text>",
-    );
-  });
-
-  data.forEach(function (d, i) {
-    const h = (d.n / max) * innerH;
-    const x = PAD_L + i * step;
-    const y = PAD_T + innerH - h;
-    parts.push(
-      '<rect class="bar" x="' +
-        x.toFixed(1) +
-        '" y="' +
-        y.toFixed(1) +
-        '" width="' +
-        barW.toFixed(1) +
-        '" height="' +
-        Math.max(h, 0.6).toFixed(1) +
-        '" rx="' +
-        (barW > 8 ? 3 : 0) +
-        '" role="button" tabindex="0" data-year="' +
-        d.key +
-        '" aria-label="Browse ' +
-        esc(d.label) +
-        '"><title>' +
-        esc(d.label) +
-        ": " +
-        d.n +
-        (d.n === 1 ? " item" : " items") +
-        "</title></rect>",
-    );
-  });
-
-  // Selective labels only — never one per bar.
-  const every = Math.ceil(data.length / Math.max(2, Math.floor(innerW / 46)));
-  data.forEach(function (d, i) {
-    if (i % every !== 0 && i !== data.length - 1) return;
-    parts.push(
-      '<text class="axis" x="' +
-        (PAD_L + i * step + barW / 2).toFixed(1) +
-        '" y="' +
-        (H - 8) +
-        '" text-anchor="middle">' +
-        esc(d.label) +
-        "</text>",
-    );
-  });
-  parts.push("</svg>");
+  /** The chart, one unit per pixel. @param {number} width */
+  const chart = function (width) {
+    const W = Math.max(width, PAD_L + PAD_R + data.length * MIN_STEP),
+      innerW = W - PAD_L - PAD_R,
+      innerH = H - PAD_T - PAD_B,
+      step = innerW / data.length,
+      barW = Math.max(1, step - (step > 6 ? 2 : 0.5)); // 2px surface gap between bars
+    // role="group", not "img": an image hides its focusable bars from screen readers (#59).
+    const parts = [
+      `<svg viewBox="0 0 ${W} ${H}" style="min-width:${W}px" role="group" data-roving aria-label="Research items per ${unit}. Arrow keys move between bars.">`,
+    ];
+    for (const f of [0, 0.5, 1]) {
+      const y = PAD_T + innerH - f * innerH;
+      parts.push(
+        `<line class="grid" x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}"/>`,
+        `<text class="axis" x="${PAD_L - 6}" y="${y + 3}" text-anchor="end">${Math.round(f * max)}</text>`,
+      );
+    }
+    data.forEach(function (d, i) {
+      const h = Math.max((d.n / max) * innerH, 0.6),
+        label = esc(d.label);
+      parts.push(
+        `<rect class="bar" x="${(PAD_L + i * step).toFixed(1)}" y="${(PAD_T + innerH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}"` +
+          ` rx="${barW > 8 ? 3 : 0}" ${markAttributes(i)} data-year="${d.key}" aria-label="Browse ${label}, ${d.n}${d.n === 1 ? " item" : " items"}">` +
+          `<title>${label}: ${d.n}${d.n === 1 ? " item" : " items"}</title></rect>`,
+      );
+    });
+    // Selective labels only, never one per bar; the last one always, in place
+    // of a neighbour it would touch.
+    const every = Math.ceil(46 / step),
+      last = data.length - 1;
+    data.forEach(function (d, i) {
+      if (i !== last && (i % every !== 0 || last - i < every)) return;
+      const edge = i === last && i > 0;
+      parts.push(
+        `<text class="axis" x="${(PAD_L + i * step + (edge ? barW : barW / 2)).toFixed(1)}" y="${H - 8}" text-anchor="${edge ? "end" : "middle"}">${esc(d.label)}</text>`,
+      );
+    });
+    return `${parts.join("")}</svg>`;
+  };
 
   const current = (payload.filters || {}).filters || {};
   const subject = { name: "subject", kind: "suggest", current: current.subject };
@@ -176,9 +144,7 @@ function render(payload) {
     range +
     (payload.undated_items ? " · " + payload.undated_items + " undated" : "") +
     "</p>" +
-    '<div class="chart">' +
-    parts.join("") +
-    "</div>" +
+    '<div class="chart" id="timeline-chart"></div>' +
     '<p class="note">An item whose content date is a range counts toward every ' +
     unit +
     " it spans, so the bars can sum to more than the item total. Showing " +
@@ -214,6 +180,10 @@ function render(payload) {
     "</tbody></table></details>" +
     (payload.has_more ? '<button id="next-buckets">Next buckets</button>' : "") +
     '<section id="timeline-evidence" class="evidence" aria-live="polite"></section>';
+  const holder = document.getElementById("timeline-chart");
+  fitChart(holder, 720, function (width) {
+    holder.innerHTML = chart(width);
+  });
   pickerMount(subject, subjects(), subjectList);
   pickerMount(project, projects(), projectList);
   const from = document.getElementById("brush-from"),

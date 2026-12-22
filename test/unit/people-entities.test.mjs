@@ -20,9 +20,12 @@ d.persons.push(
   { o_id: 131, name: "Bationo, Awa", affiliations: [] },
   { o_id: 132, name: "Kouamé, Yao", affiliations: [] },
   { o_id: 133, name: "Mixer, Sam", affiliations: [] },
+  { o_id: 134, name: "Eleshin, Abisoye", affiliations: [], alt_names: ["Eleshin, Bisoye", "Kouamé, Yao"] },
 );
 // An organisation of no recorded type: in list_institutions, marked.
 d.organisations.push({ o_id: 212, name: "Ministry of Culture", kind: "organisation", part_of: [], latitude: null, longitude: null, wikidata: null });
+d.organisations.push({ o_id: 213, name: "National Centre for Scientific and Technological Research", kind: "institution", part_of: [], latitude: null, longitude: null,
+  wikidata: null, alt_names: ["Centre National de la Recherche Scientifique et Technologique", "CNRST"] });
 d.projects.push(
   { ...structuredClone(d.projects[1]), o_id: 310, dre_id: "Ext_Participation", name: "Participation Studies" },
   { ...structuredClone(d.projects[1]), o_id: 311, dre_id: "Ext_Startup", name: "Start-up Cultures" },
@@ -39,6 +42,7 @@ d.research_items.push(
   item(562, "Field Recording", { contributors: [
     { name: "Bationo, Fernand", role: "Recordist", o_id: 130 }, { name: "Kouamé, Yao", role: "Performer", o_id: 132 },
     { name: "Mixer, Sam", role: "Sound engineer", o_id: 133 }, { name: "University of Bayreuth", role: "Author", o_id: 200 }] }),
+  item(563, "Praise Poem", { contributors: [{ name: "Eleshin, Abisoye", role: "Performer", o_id: 134 }] }),
 );
 fixture.manifest.counts = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.length]));
 await lib.writeSnapshot(dataDir, fixture);
@@ -65,6 +69,26 @@ test("resolve_entity and find_related match a full person name in either order",
   }
   // The surname alone still names two people.
   assert.equal((await errorOf("find_related", { entity_type: "person", value: "Bationo" })).code, "ambiguous_entity");
+});
+
+test("recorded name variants resolve, name the variant matched, and never outrank a label", async () => {
+  const resolve = async (query, type) => (await call("resolve_entity", { query, ...(type ? { type } : {}) })).results;
+  for (const query of ["CNRST", "cnrst", "Centre National de la Recherche Scientifique et Technologique"]) {
+    const [hit, ...rest] = await resolve(query);
+    assert.deepEqual([hit?.id, rest.length], ["organisation:213", 0], query);
+    assert.equal(hit.matched_variant.toLowerCase(), query.toLowerCase());
+  }
+  // Part of a variant, and a person's variant in either order.
+  assert.deepEqual((await resolve("Recherche Scientifique")).map((e) => e.id), ["organisation:213"]);
+  for (const query of ["Eleshin, Bisoye", "Bisoye Eleshin"]) {
+    assert.deepEqual((await resolve(query, "person")).map((e) => e.id), ["person:134"], query);
+    assert.equal((await call("find_related", { entity_type: "person", value: query })).matched_items, 1, query);
+    assert.equal((await call("get_person", { name: query })).omeka_id, 134, query);
+  }
+  // A label match carries no variant, and another record's variant does not make it ambiguous.
+  const own = await resolve("Yao Kouamé", "person");
+  assert.deepEqual(own.map((e) => [e.id, e.matched_variant]), [["person:132", undefined]]);
+  assert.equal((await call("get_person", { name: "Yao Kouamé" })).omeka_id, 132);
 });
 
 // --- 3 and 4: the entity graph ----------------------------------------------------

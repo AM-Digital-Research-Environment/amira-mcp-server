@@ -205,6 +205,8 @@ const LATEX_SPECIALS: Record<string, string> = {
  * Diaspora Studies" is not split on its " and ". */
 export const escBibtex = (s: string): string =>
   s.replace(/[{}]/g, "").replace(/[\\&%$#_~^]/g, (c) => LATEX_SPECIALS[c]!);
+/** A DOI without its resolver prefix. */
+export const bareDoi = (doi: string | null | undefined): string | undefined => doi?.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
 /** URLs and DOIs stay verbatim (the url/doi packages read them raw); only braces go. */
 export const rawBibtex = (s: string): string => s.replace(/[{}]/g, "");
 export const bibtexName = (name: string) => (name.includes(",") ? escBibtex(name) : `{${escBibtex(name)}}`);
@@ -228,7 +230,7 @@ function toBibtex(
   add("series", sources.collection ?? sources.project);
   add("organization", repository);
   add("howpublished", PUBLISHER);
-  add("doi", it.doi?.replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""));
+  add("doi", bareDoi(it.doi));
   // A private record (curator mode) has no public page to cite: no URL, and the note says so.
   if (!isPrivateRecord(it)) add("url", itemUrl(it.o_id));
   // `unpublished` requires a note; every item has one (it always carries its
@@ -255,7 +257,7 @@ function toRis(
   add("T2", sources.collection ?? sources.project);
   add("PB", PUBLISHER);
   add("AV", repository);
-  add("DO", it.doi?.replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""));
+  add("DO", bareDoi(it.doi));
   if (!isPrivateRecord(it)) add("UR", itemUrl(it.o_id));
   add("N1", note);
   lines.push("ER  - ");
@@ -294,7 +296,7 @@ function toCslJson(
     ...(sources.collection ?? sources.project ? { "collection-title": sources.collection ?? sources.project } : {}),
     ...(repository ? { archive: repository } : {}),
     publisher: PUBLISHER,
-    ...(it.doi ? { DOI: it.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "") } : {}),
+    ...(it.doi ? { DOI: bareDoi(it.doi) } : {}),
     ...(isPrivateRecord(it) ? {} : { URL: itemUrl(it.o_id) }),
     ...(note ? { note } : {}),
   };

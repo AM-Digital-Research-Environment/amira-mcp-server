@@ -25,13 +25,18 @@ const outline = land.features.flatMap((feature) =>
   }).join("")}z`;
 })).join("");
 const CSS = String.raw`
-.land { fill: var(--grid); stroke: var(--border); stroke-width: .5; }
+.land { fill: var(--grid); stroke: var(--border); stroke-width: .5; vector-effect: non-scaling-stroke; }
 .place { fill: var(--bar); stroke: var(--ink); stroke-width: .6; cursor: pointer; }
 .place.root { fill: none; stroke: var(--bar); stroke-width: 2; stroke-dasharray: 3 2; }
 .place:focus-visible { stroke: var(--ink-strong); stroke-width: 3; outline: none; }
 .place.picked { stroke: var(--ink-strong); stroke-width: 2.5; }
-.map { border: 1px solid var(--border); margin: 12px 0; }
-.name-button { text-align: left; padding: 0; border: none; color: var(--bar); }
+.place-hit { fill: transparent; stroke: none; stroke-width: 0; cursor: pointer; }
+.map { border: 1px solid var(--border); margin: 8px 0 12px; touch-action: pan-y; cursor: grab; }
+.map.dragging { cursor: grabbing; user-select: none; }
+.map-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.map-tools button { min-height: 32px; min-width: 36px; padding: 4px 10px; font-size: 12px; }
+.map-tools button[aria-pressed="true"] { background: var(--bar); border-color: var(--bar); color: var(--on-bar); }
+.name-button { text-align: left; padding: 0; border: none; min-height: 24px; margin: -3px 0; color: var(--bar); }
 table { table-layout: fixed; }
 th:nth-child(1) { width: 32%; } th:nth-child(2) { width: 30%; } th:nth-child(3) { width: 12%; } th:nth-child(4) { width: 26%; }
 `;

@@ -215,7 +215,8 @@ function setCors(req: IncomingMessage, res: ServerResponse, curator: boolean): v
     "Content-Type, Accept, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID, " +
       "Mcp-Method, Mcp-Name, X-Mcp-Header",
   );
-  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
+  // What a browser client must read to back off (429) or sign in (401). The server is stateless: no session id.
+  res.setHeader("Access-Control-Expose-Headers", "Retry-After, WWW-Authenticate");
   res.setHeader("Access-Control-Max-Age", "86400");
   res.setHeader("X-Content-Type-Options", "nosniff");
 }

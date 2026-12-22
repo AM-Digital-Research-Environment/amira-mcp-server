@@ -24,7 +24,7 @@ import { itemUrl, siteUrlOf } from "./urls.js";
 import { collectionFields, collectionsOfItem, itemsOfCollection, resolveCollection } from "./collections.js";
 import { creditLabel, mediaTypes, refLabels } from "./matching.js";
 import { researchFilterError, researchFilters, selectResearchItems } from "./researchItemQuery.js";
-import { abstractsOf, languagesOf, publicationFilterError, publicationFilters, selectPublications } from "./publicationQuery.js";
+import { abstractsOf, languagesOf, newestFirst, publicationFilterError, publicationFilters, selectPublications } from "./publicationQuery.js";
 import { publicationCitation } from "./publicationCitation.js";
 import { parseTypedId, type RecordKind } from "./typedIds.js";
 import { isStoredKind, RECORD_KINDS, type StoredKind } from "./recordKinds.js";
@@ -69,8 +69,10 @@ export function exportLink(corpus: ExportCorpus, format: string, filters: Record
   };
 }
 
+/** One CSV cell. Text a spreadsheet would run as a formula gets a leading apostrophe; numbers stay numbers. */
 const csvCell = (v: unknown): string => {
-  const s = Array.isArray(v) ? v.join("; ") : v == null ? "" : String(v);
+  const text = Array.isArray(v) ? v.join("; ") : v == null ? "" : String(v);
+  const s = typeof v !== "number" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 function toCsv(rows: Record<string, unknown>[]): string {
@@ -151,7 +153,7 @@ function exportText(store: DataStore, uri: string, corpus: string, format: strin
   const refused = publicationFilterError(parsed.data);
   if (refused) throw new ResourceNotFoundError(uri, refused.message);
   const records = selectPublications(store, parsed.data).records
-    .sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.title.localeCompare(b.title) || a.o_id - b.o_id)
+    .sort(newestFirst)
     .slice(0, MAX_EXPORT_ROWS);
   if (format === "csv") return { mimeType: MIME.csv!, text: toCsv(shownRows(store, records.map(publicationRow))) };
   if (format === "jsonl") return { mimeType: MIME.jsonl!, text: `${shownRows(store, records.map(publicationRow)).map((r) => JSON.stringify(r)).join("\n")}\n` };

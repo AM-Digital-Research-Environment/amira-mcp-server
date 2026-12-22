@@ -37,6 +37,10 @@ export function publicationFilterError(args: PublicationFilters): QueryError | n
   return null;
 }
 
+/** The order publications are listed and exported in: newest first, then by title. */
+export const newestFirst = (a: PublicationRec, b: PublicationRec): number =>
+  (b.year ?? 0) - (a.year ?? 0) || a.title.localeCompare(b.title) || a.o_id - b.o_id;
+
 /** Every abstract (all languages) — only the first used to be searchable. */
 export function abstractsOf(p: PublicationRec): string[] {
   return p.abstracts?.length ? p.abstracts.map((a) => a.text) : p.abstract ? [p.abstract] : [];

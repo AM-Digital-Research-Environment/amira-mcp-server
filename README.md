@@ -93,7 +93,7 @@ Call `get_collection_overview` first to scope the data, then drill in.
 | `search_chronicles` / `get_chronicle` | The Cluster Chronicles, the cluster's writer-in-residence programme curated by Ute Fendler (Elnathan John 2021, Jean Luc Raharimanana 2023, Umar Timol 2024, Egara Kabaji 2026): one record per work, filterable by chronicler or other credited or depicted person, form (essay, poem, still image, event, video), year, subject, place and keyword (reaching into the essays' and poems' full text, with a snippet). Detail gives the credits with their roles (author, photographer, artist, translator, speaker, moderator), the people a photograph depicts, linked and literal subjects and places, the related works, videos and podcast episodes as typed ids, the images, and the abstract **flagged as AI-written with the model that wrote it**; the text is opt-in (`include_text`, paged with `text_offset` / `text_max_chars`) |
 | `search_podcasts` / `get_podcast` | Cluster podcast episodes with searchable transcripts, filterable by language; detail gives the duration, audio file and the **model that generated the transcript**; transcript text is opt-in |
 | `search_videos` / `get_video` | The cluster's YouTube videos — **full-text search over transcripts** (match snippets; thumbnail; transcript opt-in on detail) |
-| `resolve_entity` | Resolve names or typed IDs (either vocabulary: `item:9902` = `research_item:9902`); return separate candidates for homonyms and unreconciled literals. A query that resolves to nothing, untyped or with `type=person`, returns near-miss person `suggestions` |
+| `resolve_entity` | Resolve names, recorded name variants (`CNRST`; the row's `matched_variant` says which) or typed IDs (either vocabulary: `item:9902` = `research_item:9902`); return separate candidates for homonyms and unreconciled literals. A query that resolves to nothing, untyped or with `type=person`, returns near-miss person `suggestions` |
 | `get_entity_graph` | Bounded one-hop graph with distinct explicit links/co-occurrences and paginated cited evidence |
 | `get_text_passages` | Find passages in selected publication/video/podcast/chronicle records, with exact original-text offsets |
 | `compare_collections` | Compare 2–4 projects or collections using common filters, denominators and missingness |
@@ -757,7 +757,7 @@ session. `npm run weigh` measures both and the baseline records them.
 
   One page renders every view: it picks the view from the host's `toolInfo`, or
   from the result's shape when a host sends none, so the Apps SDK ships once
-  rather than seven times. The page is 181 KB, its gzip-compressed script 471 KB
+  rather than seven times. The page is 161 KB, its gzip-compressed script 406 KB
   once decoded (it was 4.7 MB across seven pages), and a unit test holds it under
   300 KB and 500 KB.
 

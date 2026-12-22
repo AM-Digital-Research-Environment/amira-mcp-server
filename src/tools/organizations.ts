@@ -227,10 +227,12 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
       // otherwise be in neither, though the overview counts it.
       const filtered = listedOrganisations(store, (o) => o.kind !== "group", args.keyword);
       const page = pageOf(
-          filtered,
-          offset,
-          limit,
-          (o) => ({
+        filtered,
+        offset,
+        limit,
+        (o) => {
+          const partners = partnerCategoriesFor(o);
+          return {
             name: o.name,
             id: String(o.o_id),
             omeka_id: o.o_id,
@@ -238,14 +240,13 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
             ...duplicatePointer(store, o, "organisation"),
             ...(o.alt_names?.length ? { name_variants: o.alt_names } : {}),
             project_count: projectCountFor(store, o),
-            ...(partnerCategoriesFor(o).length > 0
-              ? { partner_categories: partnerCategoriesFor(o).map((c) => c.name) }
-              : {}),
+            ...(partners.length ? { partner_categories: partners.map((c) => c.name) } : {}),
             ...(o.latitude != null ? { latitude: o.latitude, longitude: o.longitude } : {}),
             amira_url: itemUrl(o.o_id),
-          }),
-          { ...echo, ...filtersEcho(args) },
-        );
+          };
+        },
+        { ...echo, ...filtersEcho(args) },
+      );
       return textResult({ ...page, ...emptySearchHint(filtered.length, args), ...pastEndHint(page) });
     },
   );

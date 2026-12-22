@@ -5,6 +5,37 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+- **Recorded name variants resolve.** `resolve_entity`, `find_related` with
+  `entity_type=person` and the graph view's "Find an entity" compared a name
+  with record labels only, so "CNRST" found nothing although AMIRA records it
+  for the National Centre for Scientific and Technological Research of Burkina
+  Faso. They now read the variants of people, organisations and projects; the
+  row's `matched_variant` names the one matched. A label still outranks another
+  record's variant. `get_person` accepts a full variant as well.
+- **The sections chart ends a phase at the end of its last year.** AM 1.0
+  (2019–2025) stopped at the 2025 tick, a year before AM 2.0 began. Item counts
+  have their own column, clear of the "now" line, which marks today's month.
+- **Charts keep their text size on narrow panels** instead of shrinking with the
+  drawing (to about 5 px on a phone).
+- **The map can be zoomed and moved.** It opens on Africa when most listed
+  places lie there, with a switch to all places, and small markers have larger
+  targets.
+- **Each chart is one tab stop**, with arrow keys, Home and End between its marks
+  (the map alone had 100).
+- **Contrast.** Text on the dark theme's green is dark (5.5:1, was 3.0:1); form
+  fields have a visible outline (over 3:1) in both themes.
+- **The related view shares the graph's drawing**: no caption cut off by the
+  centre disc, no heading over a spoke, square-root spoke lengths.
+- **"Ask about this view"** is the button's name until something is selected.
+- `search` ignores quote marks when it looks for the query in a title.
+- BibTeX exports cite the AMIRA page when a publication has no DOI or link, as
+  RIS and CSL-JSON already did.
+- CSV exports put an apostrophe before text a spreadsheet would run as a formula.
+- Browser clients can read `Retry-After` and `WWW-Authenticate`; the retired
+  `Mcp-Session-Id` is no longer exposed.
+
 ## 1.49.3 — 2026-12-21
 
 Publishes what 1.49.1 and 1.49.2 were meant to: both were tagged, but their

@@ -65,15 +65,14 @@ function tile(n, label, sub) {
 /**
  * @param {string} title
  * @param {unknown[][]} rows [label, value] pairs
- * @param {number} labelWidth
  */
-function panel(title, rows, labelWidth) {
+function panel(title, rows) {
   if (!rows.length) return "";
   return (
     '<section class="panel"><h2>' +
     esc(title) +
     "</h2>" +
-    barChart(rows, { label: title, labelWidth: labelWidth }) +
+    barChart(rows, title) +
     "<details><summary>Read values</summary><table><tbody>" +
     rows
       .map(function (r) {
@@ -110,10 +109,10 @@ function render(d) {
     return [shortenUniversity(r[0]), r[1]];
   });
   const charts = [
-    panel("Items by university", byUni, 118),
-    panel("Items by research section", topRows(d.items_by_research_section, 8), 132),
-    panel("Items by resource type", topRows(d.items_by_resource_type, 8), 118),
-    panel("Items by language", topRows(d.items_by_language, 8), 110),
+    panel("Items by university", byUni),
+    panel("Items by research section", topRows(d.items_by_research_section, 8)),
+    panel("Items by resource type", topRows(d.items_by_resource_type, 8)),
+    panel("Items by language", topRows(d.items_by_language, 8)),
   ].join("");
 
   const range = d.content_date_range

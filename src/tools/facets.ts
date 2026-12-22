@@ -165,28 +165,28 @@ export function registerFacetTools(server: Server, tools: ToolMap): void {
       }
       const selected = selectResearchItems(store, args.filters ?? {}).filtered;
       const aggregate = () => {
-      const counts = new Map<string, PlaceCount>();
-      for (const it of selected) {
-        const seen = new Set<string>();
-        for (const ref of it.places) {
-          // Keep homonymous places separate and deduplicate each authority per item.
-          const chain = store.placeChainRefs(ref); // [self, parent, ..., root]
-          const root = chain[chain.length - 1]!;
-          for (let i = 0; i < chain.length; i++) {
-            const { label, o_id: oId } = chain[i]!;
-            const isCountry = i === chain.length - 1;
-            const key = refKey(chain[i]!);
-            if (seen.has(key)) continue;
-            seen.add(key);
-            // country filter keeps the country itself and any place under it.
-            const rec = counts.get(key) ?? { label, o_id: oId, count: 0, country: isCountry ? null : root.label };
-            rec.count += 1;
-            counts.set(key, rec);
+        const counts = new Map<string, PlaceCount>();
+        for (const it of selected) {
+          const seen = new Set<string>();
+          for (const ref of it.places) {
+            // Keep homonymous places separate and deduplicate each authority per item.
+            const chain = store.placeChainRefs(ref); // [self, parent, ..., root]
+            const root = chain[chain.length - 1]!;
+            for (let i = 0; i < chain.length; i++) {
+              const { label, o_id: oId } = chain[i]!;
+              const isCountry = i === chain.length - 1;
+              const key = refKey(chain[i]!);
+              if (seen.has(key)) continue;
+              seen.add(key);
+              // country filter keeps the country itself and any place under it.
+              const rec = counts.get(key) ?? { label, o_id: oId, count: 0, country: isCountry ? null : root.label };
+              rec.count += 1;
+              counts.set(key, rec);
+            }
           }
         }
-      }
 
-      return [...counts.values()].sort((a, b) => b.count - a.count);
+        return [...counts.values()].sort((a, b) => b.count - a.count);
       };
       let ranked = Object.keys(args.filters ?? {}).length ? aggregate() : store.cached("facets:locations", aggregate);
       if (args.country) {
@@ -314,19 +314,19 @@ export function registerFacetTools(server: Server, tools: ToolMap): void {
       const offset = capOffset(args.offset);
 
       let ranked = store.cached(`facets:category:${category}`, () => {
-      let ranked: TallyRow[];
-      // Controlled format terms and free-text physical notes are separate
-      // facets: a sentence-long note is not a format value.
-      if (category === "formats") {
-        ranked = countRefs(store.items, (it) => it.formats);
-      } else if (category === "physical_notes") {
-        ranked = countRefs(store.items, (it) => it.format_notes.map((label) => ({ label, o_id: null })));
-      } else if (category === "languages") {
-        ranked = countRefs(store.items, (it) => it.languages);
-      } else {
-        ranked = countRefs(store.items, (it) => (it.type ? [{ label: it.type, o_id: null }] : []));
-      }
-      return ranked;
+        let ranked: TallyRow[];
+        // Controlled format terms and free-text physical notes are separate
+        // facets: a sentence-long note is not a format value.
+        if (category === "formats") {
+          ranked = countRefs(store.items, (it) => it.formats);
+        } else if (category === "physical_notes") {
+          ranked = countRefs(store.items, (it) => it.format_notes.map((label) => ({ label, o_id: null })));
+        } else if (category === "languages") {
+          ranked = countRefs(store.items, (it) => it.languages);
+        } else {
+          ranked = countRefs(store.items, (it) => (it.type ? [{ label: it.type, o_id: null }] : []));
+        }
+        return ranked;
       });
       if (args.keyword) ranked = ranked.filter(byLabel(args.keyword));
 

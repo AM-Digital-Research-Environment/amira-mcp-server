@@ -190,7 +190,7 @@ export function registerPeopleTools(server: Server, tools: ToolMap): void {
       inputSchema: schemaOnce("get_person:in", () => z.strictObject({
         name: textParam()
           .optional()
-          .describe("Full name in either order, with or without accents: 'Beier, Ulli' and 'Ulli Beier' both resolve"),
+          .describe("Full name in either order, with or without accents: 'Beier, Ulli' and 'Ulli Beier' both resolve, as does a recorded name variant"),
         id: z.union([z.number().int().positive(), z.string().max(64)]).optional()
           .describe("Exact person Omeka id or typed id (person:123); required to disambiguate homonyms"),
       })),
@@ -212,7 +212,10 @@ export function registerPeopleTools(server: Server, tools: ToolMap): void {
         candidates = [byId.record];
       } else {
         // A retired private duplicate never competes with its public namesake.
-        candidates = withoutPrivateNamesakes(store, store.persons.filter((p) => samePerson(p.name, name!)), "person");
+        // The authority name first; a recorded variant only when no record bears the name itself.
+        const named = store.persons.filter((p) => samePerson(p.name, name!));
+        const found = named.length ? named : store.persons.filter((p) => p.alt_names?.some((n) => samePerson(n, name!)));
+        candidates = withoutPrivateNamesakes(store, found, "person");
       }
       if (candidates.length > 1) return errorResult("ambiguous_entity", "Multiple people share this name; use an exact id from resolve_entity.", { suggested_tool: "resolve_entity", available_values: candidates.map((p) => String(p.o_id)), terse: "Multiple people share this name; use an exact id." });
 

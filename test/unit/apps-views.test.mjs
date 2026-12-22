@@ -39,8 +39,8 @@ test("overview: stat tiles and every breakdown match get_collection_overview", a
   assert.deepEqual(rows(panels["Items by university"]).map((r) => r[1]), sorted(d.items_by_university).map((r) => r[1]));
   for (const panel of Object.values(panels)) {
     const values = rows(panel).map((r) => r[1]);
-    assert.equal(panel.querySelectorAll("rect.bar").length, values.length);
-    assert.deepEqual([...panel.querySelectorAll("text.val")].map(text), values);
+    assert.equal(panel.querySelectorAll(".bar-fill").length, values.length);
+    assert.deepEqual([...panel.querySelectorAll(".bar-value")].map(text), values);
   }
   assert.equal(app.root.querySelectorAll("a[data-citation]").length, 0, "the overview carries no record links");
 });
@@ -194,9 +194,8 @@ const relatedRows = (d) => {
   return SECTORS.flatMap((k) => (d[k] ?? []).map((r) => [r.name, String(r.research_item_count), String(r.publication_count),
     ...(chronicles ? [String(r.chronicle_count ?? 0)] : [])]));
 };
-/** The chronicle part of the seed line and of the hub's caption. */
+/** The chronicle part of the seed line. */
 const chronicleSub = (d) => (d.matched_chronicles ? ` · ${d.matched_chronicles} Cluster Chronicles works` : "");
-const chronicleSeed = (d) => (d.matched_chronicles ? ` · ${d.matched_chronicles} chron.` : "");
 
 test("related: hub, counts, value table and publication citations match find_related", async (t) => {
   const app = await mount(t, "find_related");
@@ -208,7 +207,7 @@ test("related: hub, counts, value table and publication citations match find_rel
   assert.equal(text(app.root.querySelector("h1")), "What co-occurs with Architecture");
   assert.match(text(app.root.querySelector(".sub")),
     new RegExp(`^subject seed · ${d.matched_items} matching research items · ${d.matched_publications} publications${chronicleSub(d)}\\.`));
-  assert.equal(text(app.root.querySelector(".seedsub")), `${d.matched_items} items · ${d.matched_publications} pubs${chronicleSeed(d)}`);
+  assert.equal(text(app.root.querySelector(".seedsub")), "subject");
   assert.deepEqual(rows(app.root.querySelector("details")), relatedRows(d));
   const spokes = SECTORS.flatMap((k) => (d[k] ?? []).slice(0, 4));
   assert.deepEqual([...app.root.querySelectorAll("line.spoke title")].map(text),
@@ -266,7 +265,7 @@ test("related: a location seed (no publication join) renders without a publicati
   assert.equal(d.matched_publications, undefined);
   app.show(d);
   assertHealthy(app);
-  assert.equal(text(app.root.querySelector(".seedsub")), `${d.matched_items} items${chronicleSeed(d)}`);
+  assert.equal(text(app.root.querySelector(".seedsub")), "location");
   assert.doesNotMatch(text(app.root), /Publication evidence/);
   assert.deepEqual(rows(app.root.querySelector("details")), relatedRows(d));
 });
@@ -436,7 +435,7 @@ test("map: markers, table and evidence citations match list_locations", async (t
 
   const mapped = d.results.filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude));
   assert.equal(text(app.root.querySelector(".sub")),
-    `${mapped.length} of ${d.results.length} returned places have coordinates · ${d.items_without_place} matching items have no place`);
+    `${mapped.length} of ${d.results.length} returned places have coordinates · ${d.items_without_place} matching ${d.items_without_place === 1 ? "item has" : "items have"} no place`);
   assert.deepEqual([...app.root.querySelectorAll("circle.place title")].map(text), mapped.map((r) => `${r.name}: ${r.item_count} items`));
   assert.equal(app.root.querySelectorAll("circle.place.root").length, mapped.filter((r) => r.coordinate_scope === "hierarchy_root").length);
   assert.deepEqual(rows(app.root.querySelector("table")), d.results.map((r) =>
@@ -597,7 +596,7 @@ test("related: a seed found only in Cluster Chronicles renders its hub, not the 
   assertHealthy(app);
   assert.ok(!app.root.querySelector(".empty"));
   assert.match(text(app.root.querySelector(".sub")), /0 matching research items · 1 Cluster Chronicles works\./);
-  assert.equal(text(app.root.querySelector(".seedsub")), "0 items · 1 chron.");
+  assert.equal(text(app.root.querySelector(".seedsub")), "subject");
   assert.deepEqual(rows(app.root.querySelector("details")), relatedRows(d));
   assert.equal(text(app.root.querySelectorAll("details th")[3]), "Cluster Chronicles");
 });
@@ -613,7 +612,7 @@ test("related: a record pivot renders its closest records and their sectors", as
   assertHealthy(app);
   assert.ok(!app.root.querySelector(".empty"), "matched_records counts");
   assert.match(text(app.root.querySelector(".sub")), /^record seed · 2 closest records by meaning\./);
-  assert.equal(text(app.root.querySelector(".seedsub")), "2 records");
+  assert.equal(text(app.root.querySelector(".seedsub")), "record");
   assert.ok(app.root.querySelector("svg circle.seed"));
   assert.deepEqual(citations(app.root).slice(0, 2), d.closest.map((r) => ({ href: r.amira_url, title: r.title })));
 });
@@ -752,6 +751,61 @@ test("map and timeline charts are groups, so their focusable marks stay in the a
     assert.equal(svg.getAttribute("role"), "group", tool);
     assert.ok(svg.querySelector(`${mark}[role="button"]`), `${tool}: a focusable mark inside`);
   }
+});
+
+test("a chart is one tab stop: arrow keys, Home and End move between its marks", async (t) => {
+  const graphSeed = (await payload("resolve_entity", { query: "Beier" })).results[0].id;
+  for (const [tool, args] of [["list_locations", {}], ["list_years", {}], ["get_entity_graph", { seed: graphSeed }]]) {
+    const app = await mount(t, tool);
+    app.show(await payload(tool, args));
+    const marks = [...app.root.querySelectorAll("svg [data-mark]")];
+    assert.ok(marks.length > 2, tool);
+    const stops = () => marks.flatMap((m, i) => (m.getAttribute("tabindex") === "0" ? [i] : []));
+    assert.deepEqual(stops(), [0], `${tool}: one stop at first`);
+    const press = (key) => app.win.document.activeElement.dispatchEvent(new app.win.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    marks[0].focus();
+    for (const [key, at] of [["ArrowRight", 1], ["ArrowDown", 2], ["ArrowLeft", 1], ["End", marks.length - 1], ["ArrowRight", 0], ["Home", 0]]) {
+      press(key);
+      assert.equal(marks.indexOf(app.win.document.activeElement), at, `${tool} ${key}`);
+      assert.deepEqual(stops(), [at], `${tool} ${key}: still one stop`);
+    }
+  }
+});
+
+test("sections: a bar runs to the end of its inclusive last year, so consecutive phases meet", async (t) => {
+  const app = await mount(t, "list_research_sections");
+  const section = (id, name, phase, start, end) => ({ id, name, funding_phase: phase, date: { start, end }, project_count: 1, item_count: 5 });
+  app.show({ count: 2, results: [section("1", "Old", "AM 1.0", "2019", "2025"), section("2", "New", "AM 2.0", "2026", "2032")] });
+  assertHealthy(app);
+  const [old, next] = [...app.root.querySelectorAll("rect.bar")].map((b) => ({ x: Number(b.getAttribute("x")), w: Number(b.getAttribute("width")) }));
+  assert.ok(Math.abs(old.x + old.w - next.x) < 0.2, `${old.x + old.w} meets ${next.x}`);
+  assert.ok(Math.abs(old.w - next.w) < 0.2, "both span seven years");
+});
+
+test("map: opens on Africa when most places lie there, and its buttons change the area", async (t) => {
+  const app = await mount(t, "list_locations");
+  const d = await payload("list_locations");
+  const at = (name, latitude, longitude) => ({ ...d.results[0], name, omeka_id: null, latitude, longitude });
+  app.show({ ...d, results: [at("Lagos", 6.5, 3.4), at("Nairobi", -1.3, 36.8), at("Maputo", -26, 32.6), at("Seattle", 47.6, -122.3)] });
+  assertHealthy(app);
+  const x = () => [...app.root.querySelectorAll("circle.place")].map((c) => Number(c.getAttribute("cx")));
+  const pressed = () => [...app.root.querySelectorAll('[data-region][aria-pressed="true"]')].map(text);
+  assert.deepEqual(pressed(), ["Africa · 3"]);
+  assert.ok(x()[3] < 0, "Seattle lies outside the first view");
+  app.click(app.root.querySelector('[data-region="all"]'));
+  assert.deepEqual(pressed(), ["All places · 4"]);
+  assert.ok(x().every((v) => v > 0 && v < 720), "every place is in view");
+  app.click(app.root.querySelector('[data-zoom="1.6"]'));
+  assert.deepEqual(pressed(), [], "zoomed: neither area");
+  assertHealthy(app);
+});
+
+test("the Ask button says whether something is selected", async (t) => {
+  const app = await mount(t, "list_locations", { canAsk: true });
+  app.show(await payload("list_locations"));
+  assert.equal(text(app.root.querySelector("#ask-selection")), "Ask about this view");
+  app.click(app.root.querySelector("button[data-place]"));
+  await app.waitFor(() => text(app.root.querySelector("#ask-selection")) === "Ask about this selection", "selection named");
 });
 
 test("overview escapes the snapshot date; the related seed label wraps before escaping", async (t) => {

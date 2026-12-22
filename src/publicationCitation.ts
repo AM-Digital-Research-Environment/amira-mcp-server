@@ -2,7 +2,7 @@
 // names and venues respect the same exposure policy as the detail JSON.
 import type { PublicationRec } from "./types.js";
 import { allowStructured } from "./exposure.js";
-import { bibtexName, cslName, escBibtex, rawBibtex, type CitationFormat, type GeneratedCitation } from "./citation.js";
+import { bareDoi, bibtexName, cslName, escBibtex, rawBibtex, type CitationFormat, type GeneratedCitation } from "./citation.js";
 import { itemUrl } from "./urls.js";
 import { isPrivateRecord, PRIVATE_CITATION_NOTE } from "./visibility.js";
 
@@ -81,10 +81,10 @@ export function publicationBibtex(p: PublicationRec): string {
   add("number", seriesNumber ? p.volume : p.issue);
   add("pages", p.pages);
   add("publisher", p.publisher);
-  add("doi", p.doi?.replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""));
+  add("doi", bareDoi(p.doi));
   add("isbn", p.isbn);
   add("issn", p.issn);
-  add("url", p.doi ?? p.urls[0]);
+  add("url", publicationUrl(p));
   add("note", publicationNote(p));
   const typeLabel = BIBTEX_TYPE_LABELS[p.type];
   if (typeLabel) add("type", typeLabel);
@@ -107,7 +107,6 @@ const seriesNumbered = (p: PublicationRec): boolean => SERIES_NUMBERED.has(p.typ
 const isQid = (id: string): boolean => /^(https?:\/\/(www\.)?wikidata\.org\/(wiki|entity)\/)?Q\d+$/i.test(id.trim());
 /** "2025/10/09": RIS DA wants zero-padded YYYY/MM/DD. */
 const risDate = (parts: number[]): string => parts.map((n, i) => (i === 0 ? String(n) : String(n).padStart(2, "0"))).join("/");
-const bareDoi = (p: PublicationRec): string | undefined => p.doi?.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
 /** The cited link. A private record (curator mode) never falls back to its AMIRA page, which the public cannot open. */
 const publicationUrl = (p: PublicationRec): string | null => p.doi ?? p.urls[0] ?? (isPrivateRecord(p) ? null : itemUrl(p.o_id));
 
@@ -179,7 +178,7 @@ function publicationRis(p: PublicationRec): string {
   add("SP", range ? range[1] : p.pages);
   if (range) add("EP", range[2]);
   add("PB", p.publisher);
-  add("DO", bareDoi(p));
+  add("DO", bareDoi(p.doi));
   add("SN", p.isbn ?? p.issn);
   add("LA", p.language);
   add("UR", publicationUrl(p));
@@ -226,7 +225,7 @@ function publicationCsl(p: PublicationRec): Record<string, unknown> {
   add("issue", p.issue);
   add("page", p.pages);
   add("number-of-pages", p.num_pages);
-  add("DOI", bareDoi(p));
+  add("DOI", bareDoi(p.doi));
   add("ISBN", p.isbn);
   add("ISSN", p.issn);
   add("language", p.language);

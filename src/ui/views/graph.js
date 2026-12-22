@@ -95,85 +95,15 @@ const groupOf = function (type) {
     }) || GROUPS[GROUPS.length - 1]
   );
 };
-// Geometry: the label ring plus the longest label must fit inside the viewBox,
-// which clips; LABEL_CHARS and the " · n" suffix set that width.
-const W = 700,
-  C = 350,
-  R_SEED = 46,
-  R0 = 58,
-  LEN_MAX = 100,
-  R_LABEL = 176,
-  LABEL_CHARS = 24,
-  TOTAL = 16;
-/**
- * @param {string} s
- * @param {number} n
- * @returns {string}
- */
-function clip(s, n) {
-  s = String(s);
-  return s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…";
-}
-/**
- * @param {number} angle
- * @param {number} r
- */
-function polar(angle, r) {
-  const a = ((angle - 90) * Math.PI) / 180;
-  return [C + r * Math.cos(a), C + r * Math.sin(a)];
-}
-/**
- * @param {string} cls
- * @param {number} a
- * @param {number} r1
- * @param {number} r2
- */
-function line(cls, a, r1, r2) {
-  const p = polar(a, r1),
-    q = polar(a, r2);
-  return (
-    '<line class="' +
-    cls +
-    '" x1="' +
-    p[0].toFixed(1) +
-    '" y1="' +
-    p[1].toFixed(1) +
-    '" x2="' +
-    q[0].toFixed(1) +
-    '" y2="' +
-    q[1].toFixed(1) +
-    '"/>'
-  );
-}
-/**
- * Radial text at angle a, turned so it never reads upside down.
- * @param {string} cls
- * @param {number} a
- * @param {number} r
- * @param {string} body markup
- */
-function radial(cls, a, r, body) {
-  const p = polar(a, r),
-    right = a <= 180;
-  return (
-    '<text class="' +
-    cls +
-    '" transform="translate(' +
-    p[0].toFixed(1) +
-    "," +
-    p[1].toFixed(1) +
-    ") rotate(" +
-    (right ? a - 90 : a + 90).toFixed(1) +
-    ')" text-anchor="' +
-    (right ? "start" : "end") +
-    '" dominant-baseline="middle">' +
-    body +
-    "</text>"
-  );
-}
+/** Most neighbours drawn; the table lists every returned edge. */
+const TOTAL = 16;
 /** @param {ToolData} r */
 function citation(r) {
   return citationLink(r, r.title || r.label);
+}
+/** One record behind a link, with its corpus. @param {ToolData} r */
+function evidenceItem(r) {
+  return citation(r) + ' <span class="note">' + esc(r.corpus) + "</span>";
 }
 /** @param {ToolData} e */
 function relationText(e) {
@@ -208,9 +138,7 @@ function evidence(id, offset) {
       document.getElementById("evidence"),
       "Evidence · " + data.total_matches + " records",
       data,
-      function (r) {
-        return citation(r) + ' <span class="note">' + esc(r.corpus) + "</span>";
-      },
+      evidenceItem,
       "more-evidence",
       function (next) {
         evidence(id, next);
@@ -249,6 +177,7 @@ function share() {
       }),
     ),
     node = picked && nodes.get(picked);
+  askLabel(!!node);
   // Entities, then the listed link: two shapes, as selectionContext.ts expects.
   const focus =/** @type {any[]} */ ([entity(nodes.get(active.seed), "graph centre")]);
   if (node) focus.push(entity(node, "selected neighbour"));
@@ -438,95 +367,31 @@ function diagram(d, seed) {
   });
   const sectors = GROUPS.map(function (g) {
     return {
-      g: g,
-      rows: shown.filter(function (r) {
-        return r.group === g;
-      }),
+      heading: g.heading,
+      rows: shown
+        .filter(function (r) {
+          return r.group === g;
+        })
+        .map(function (r) {
+          return { name: r.node.label, count: r.w.count, derived: !r.w.explicit, node: r.node };
+        }),
     };
   }).filter(function (s) {
     return s.rows.length;
   });
-  const max =
-    shown.reduce(function (m, r) {
-      return Math.max(m, r.w.count);
-    }, 0) || 1;
-  // One empty slot per sector holds its heading, so a heading never shares a
-  // radius with a spoke.
-  const step = 360 / (shown.length + sectors.length);
-  let cursor = 0;
-  const out = [
-    '<svg viewBox="0 0 ' +
-      W +
-      " " +
-      W +
-      '" role="group" aria-label="One-hop relationships for ' +
-      esc(seed.label) +
-      '">',
-  ];
-  sectors.forEach(function (s) {
-    out.push(radial("sector", cursor + step / 2, R_SEED + 8, esc(s.g.heading)));
-    cursor += step;
-    s.rows.forEach(function (r) {
-      // Square-root length: one strong collaborator would otherwise shrink
-      // every other spoke to a dot.
-      const a = cursor + step / 2,
-        len = Math.max(8, Math.sqrt(r.w.count / max) * LEN_MAX),
-        n = r.node;
-      cursor += step;
-      out.push(
-        '<g class="node-link' +
-          (n.id === picked ? " picked" : "") +
-          '" role="button" tabindex="0" data-pick="' +
-          esc(n.id) +
-          '" aria-label="' +
-          esc(n.label) +
-          ", " +
-          esc(n.type) +
-          ", " +
-          r.w.count +
-          (r.w.count === 1 ? " record" : " records") +
-          '"><title>' +
-          esc(n.label) +
-          ": " +
-          r.w.count +
-          "</title>" +
-          line("hit", a, R0, R_LABEL) +
-          line("spoke" + (r.w.explicit ? "" : " derived"), a, R0, R0 + len) +
-          (R_LABEL - 4 > R0 + len + 3 ? line("leader", a, R0 + len + 3, R_LABEL - 4) : "") +
-          radial("label", a, R_LABEL, esc(clip(n.label, LABEL_CHARS)) + " · " + r.w.count) +
-          "</g>",
-      );
-    });
+  const svg = hubSvg({
+    label: "One-hop relationships for " + seed.label + ". Arrow keys move between neighbours.",
+    role: "group",
+    name: seed.label,
+    type: seed.type.replaceAll("_", " "),
+    sectors: sectors,
+    wrap: function (spoke, row, i) {
+      const n = row.node,
+        records = row.count + (row.count === 1 ? " record" : " records");
+      return `<g class="node-link${n.id === picked ? " picked" : ""}" ${markAttributes(i)} data-pick="${esc(n.id)}" aria-label="${esc(n.label)}, ${esc(n.type)}, ${records}"><title>${esc(n.label)}: ${row.count}</title>${spoke}</g>`;
+    },
   });
-  out.push('<circle class="seed" cx="' + C + '" cy="' + C + '" r="' + R_SEED + '"/>');
-  let lines = [],
-    cur = "";
-  clip(seed.label, 40)
-    .split(" ")
-    .forEach(function (word) {
-      if ((cur + " " + word).trim().length > 14) {
-        if (cur) lines.push(cur);
-        cur = word;
-      } else cur = (cur + " " + word).trim();
-    });
-  if (cur) lines.push(cur);
-  lines = lines.slice(0, 3);
-  const y0 = C - (lines.length - 1) * 6 - 5;
-  lines.forEach(function (ln, i) {
-    out.push(
-      '<text class="seedlab" x="' + C + '" y="' + (y0 + i * 12) + '" text-anchor="middle">' + esc(ln) + "</text>",
-    );
-  });
-  out.push(
-    '<text class="seedsub" x="' +
-      C +
-      '" y="' +
-      (y0 + lines.length * 12 + 2) +
-      '" text-anchor="middle">' +
-      esc(seed.type) +
-      "</text></svg>",
-  );
-  return { svg: out.join(""), shown: shown.length, of: ranked.length };
+  return { svg: svg.replace("<svg ", "<svg data-roving "), shown: shown.length, of: ranked.length };
 }
 /**
  * get_entity_graph with edge_id, called by the model: one link's records and no
@@ -537,9 +402,6 @@ function diagram(d, seed) {
  */
 function renderEvidence(d) {
   evidenceOrder.next(); // a page from the host supersedes one still loading
-  const item = function (/** @type {ToolData} */ r) {
-    return citation(r) + ' <span class="note">' + esc(r.corpus) + "</span>";
-  };
   const heading = "Evidence · " + d.total_matches + " records";
   const edgeId = api.input().edge_id;
   const more = function (/** @type {number} */ next) {
@@ -557,7 +419,7 @@ function renderEvidence(d) {
       " to see all of its links.</p>";
     panel = document.getElementById("evidence");
   }
-  evidenceList(panel, heading, d, item, "more-evidence", more);
+  evidenceList(panel, heading, d, evidenceItem, "more-evidence", more);
   const button = document.getElementById("more-evidence");
   if (button && typeof edgeId !== "string") button.remove();
 }
@@ -639,7 +501,7 @@ function render(d) {
     chips(d) +
     selectionControls() +
     (view
-      ? '<div class="graph">' +
+      ? '<div class="hub graph">' +
         view.svg +
         '</div><p class="note">Showing ' +
         view.shown +
@@ -655,6 +517,7 @@ function render(d) {
     '<div class="scroll"><table><caption>Relationships and source records</caption><thead><tr><th>Entity</th><th>Relationship</th><th>Evidence</th></tr></thead><tbody>' +
     rows +
     "</tbody></table></div>";
+  centreHub();
   if (apply) {
     share();
     applyRestore(apply);
@@ -703,6 +566,7 @@ function render(d) {
                 esc(n.label) +
                 "</button> · " +
                 esc(n.type) +
+                (n.matched_variant ? " · also recorded as " + esc(n.matched_variant) : "") +
                 " · " +
                 esc(n.id) +
                 "</li>"

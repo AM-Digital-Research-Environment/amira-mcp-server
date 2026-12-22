@@ -18,7 +18,7 @@ const CSS = String.raw`
 .chart { width: 100%; overflow-x: auto; }
 .phase { fill: var(--ink-strong); font-size: 11px; font-weight: 650; }
 .now { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.nowlab { fill: var(--ink-muted); font-size: 9px; }
+.nowlab { fill: var(--ink-muted); font-size: 10px; }
 .rowname { fill: var(--ink); font-size: 11px; }
 `;
 

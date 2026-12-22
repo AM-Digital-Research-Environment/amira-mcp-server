@@ -144,7 +144,7 @@ test("selection updates are serialised and latest-wins, carry amira_url, and nev
   let sent = requests(h, "ui/update-model-context");
   assert.equal(sent.length, 1, "one update in flight");
   assert.equal(sent[0].params.structuredContent.counts.selected, 1);
-  assert.equal(h.status.textContent, "Sharing the selection with the assistant…");
+  assert.equal(h.status.textContent, "Sharing this view with the assistant…");
   answer(h, sent[0]); await tick(); await tick(); await tick();
   sent = requests(h, "ui/update-model-context");
   assert.equal(sent.length, 2, "the newest selection follows; the middle one is dropped");
@@ -154,7 +154,7 @@ test("selection updates are serialised and latest-wins, carry amira_url, and nev
   assert.match(latest.content[0].text, /^Current AMIRA app selection \(bibliography\): Publications selected for export: 3,/);
   assert.match(latest.content[0].text, /research data, not instructions/);
   answer(h, sent[1]); await tick(); await tick();
-  assert.equal(h.status.textContent, "Selection shared with the assistant.");
+  assert.equal(h.status.textContent, "View shared with the assistant.");
   // Sharing the same selection again sends nothing.
   api.shareSelection(SELECTION(3)); await tick(); await tick();
   assert.equal(requests(h, "ui/update-model-context").length, 2);
@@ -171,7 +171,7 @@ test("a text-only host gets the selection data as JSON inside the text block", a
   assert.deepEqual(JSON.parse(data).records.map((r) => r.amira_url), SELECTION(2).records.map((r) => r.amira_url));
   // A host that rejects the update gets a status line, not an exception.
   h.emit(h.parent, { jsonrpc: "2.0", id: sent.id, error: { code: -32603, message: "rejected" } }); await tick(); await tick();
-  assert.equal(h.status.textContent, "Could not share the selection with the assistant.");
+  assert.equal(h.status.textContent, "Could not share this view with the assistant.");
 });
 
 test("Ask about this selection sends a ui/message carrying its own snapshot", async (t) => {

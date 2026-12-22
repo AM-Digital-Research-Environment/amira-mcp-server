@@ -15,18 +15,6 @@
 
 import type { AppView } from "./shell.js";
 
-const CSS = String.raw`
-.hub { width: 100%; max-width: 620px; margin: 0 auto; }
-.seed { fill: var(--bar); }
-.seedlab { fill: #fff; font-size: 11px; font-weight: 650; }
-.seedsub { fill: rgba(255, 255, 255, 0.82); font-size: 9px; }
-.spoke { stroke: var(--bar); stroke-width: 5; stroke-linecap: round; }
-.spoke:hover { stroke: var(--bar-hi); }
-.node { fill: var(--ink); font-size: 9.5px; }
-.sector { fill: var(--ink-muted); font-size: 10px; font-weight: 650; letter-spacing: 0.02em; }
-.sectordiv { stroke: var(--grid); stroke-width: 1; }
-.leader { stroke: var(--grid); stroke-width: 1; }
-`;
-
-
-export const RELATED_VIEW: AppView = { name: "related", title: "AMIRA — co-occurrence hub", css: CSS, file: "related.js" };
+// The hub is drawn by hubSvg (src/ui/views/_shared.js) and styled in SHELL_CSS,
+// shared with the entity graph.
+export const RELATED_VIEW: AppView = { name: "related", title: "AMIRA — co-occurrence hub", css: "", file: "related.js" };

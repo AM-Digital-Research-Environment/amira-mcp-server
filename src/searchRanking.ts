@@ -13,7 +13,7 @@
 // checked against a judged query set.
 import type { DataStore } from "./data.js";
 import { allowDescriptive, allowFullText, allowStructured, exposureLevel } from "./exposure.js";
-import { refLabels, tokenize } from "./matching.js";
+import { literalPhrase, refLabels, tokenize } from "./matching.js";
 import { itemUrl } from "./urls.js";
 import { fold, foldCached } from "./text.js";
 import { abstractsOf } from "./publicationQuery.js";
@@ -77,7 +77,8 @@ interface Candidate { id: string; title: string; url: string; corpus: number; se
  * titles always; descriptive text, structured labels, and transcripts/full
  * text only when the level exposes them. */
 export function runSearch(store: DataStore, query: string, limit: number, types?: SearchType[]): Hit[] {
-  const phrase = fold(query.trim());
+  // Quote marks are syntax, not part of a title.
+  const phrase = fold(literalPhrase(query));
   const terms = tokenize(query);
   if (!terms.length) return [];
   // Scoring a corpus the caller excluded is pure waste — `types: ['project']`

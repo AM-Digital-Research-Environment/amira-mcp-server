@@ -24,6 +24,9 @@ export const entitySchema = z.object({ id: z.string(), type: z.enum(entityTypes)
     ? { possible_duplicate_of: z.object({ name: z.string(), omeka_id: z.number(), amira_url: z.string().optional() }).passthrough().optional() }
     : {}) });
 export type Entity = z.infer<typeof entitySchema>;
+/** A resolved entity; `matched_variant` names the recorded variant the query matched when its label did not. */
+export const resolvedEntitySchema = entitySchema.extend({ matched_variant: z.string().optional() });
+export type ResolvedEntity = z.infer<typeof resolvedEntitySchema>;
 export const evidenceSchema = z.object({ id: z.string(), corpus: z.string(), title: z.string(), amira_url: citedUrl() });
 export type Evidence = z.infer<typeof evidenceSchema>;
 export const edgeSchema = z.object({ id: z.string(), source: z.string(), target: z.string(),
@@ -33,10 +36,12 @@ export const edgeSchema = z.object({ id: z.string(), source: z.string(), target:
 type Edge = z.infer<typeof edgeSchema>;
 interface Link { source: string; target: string; relation: string; evidence: Evidence }
 interface RecordLinks { evidence: Evidence; entities: Set<string> }
+/** One name of an entity: as recorded, folded, and (a person's) as an order-independent key. */
+interface FoldedName { name: string; text: string; key?: string }
 export interface GraphIndex {
   entities: Map<string, Entity>; explicit: Map<string, Link[]>; records: Map<string, RecordLinks[]>;
-  /** Entities with their folded labels (and a person's order-independent name key), for resolution without re-folding. */
-  folded: { entity: Entity; label: string; key?: string }[];
+  /** Entities with their folded labels and recorded name variants, for resolution without re-folding. */
+  folded: { entity: Entity; label: FoldedName; variants: FoldedName[] }[];
 }
 
 export function graphIndex(store: DataStore): GraphIndex {
@@ -155,8 +160,16 @@ export function graphIndex(store: DataStore): GraphIndex {
     for (const p of store.persons) record(`person:${p.o_id}`, "persons", [["organisation", p.affiliations, "affiliation"]]);
     for (const p of store.organisations) record(`organisation:${p.o_id}`, "organisations", [["organisation", p.part_of, "part_of"]]);
     for (const p of store.locations) record(`location:${p.o_id}`, "locations", [["location", p.parent ? [p.parent] : [], "within"]]);
-    const folded = [...entities.values()].map((entity) =>
-      ({ entity, label: fold(entity.label), ...(entity.type === "person" ? { key: nameKey(entity.label) } : {}) }));
+    // The authority kinds that record name variants: "CNRST" names an organisation whose label is spelled out.
+    const altNames = new Map<string, readonly string[]>();
+    for (const type of ["person", "organisation", "project"] as const) {
+      for (const row of RECORD_KINDS[type].rows(store)) if (row.alt_names?.length) altNames.set(`${type}:${row.o_id}`, row.alt_names);
+    }
+    const folded = [...entities.values()].map((entity) => {
+      const names = (name: string): FoldedName =>
+        ({ name, text: fold(name).trim(), ...(entity.type === "person" ? { key: nameKey(name) } : {}) });
+      return { entity, label: names(entity.label), variants: (altNames.get(entity.id) ?? []).map(names) };
+    });
     return { entities, explicit, records, folded };
   });
 }
@@ -177,24 +190,36 @@ function namesakeId(store: DataStore, entity: Entity): string | undefined {
 }
 
 /** Curator mode: an entity with its `possible_duplicate_of` pointer when it is a retired private duplicate. */
-function withPointer(store: DataStore, entity: Entity): Entity {
+function withPointer(store: DataStore, entity: ResolvedEntity): ResolvedEntity {
   const authority = authorityOf(store, entity);
   const pointer = authority ? duplicatePointer(store, authority.record, authority.kind) : {};
   return "possible_duplicate_of" in pointer ? { ...entity, ...pointer } : entity;
 }
 
-export function resolveEntities(store: DataStore, query: string, type?: EntityType): Entity[] {
+/**
+ * The entities a query names, best tier only: an id or the exact label, else an
+ * exact recorded name variant ("CNRST"), else every entity whose label or a
+ * variant contains the query, label matches first. A label outranks a variant
+ * so that a record's own name never becomes ambiguous with another's alias.
+ */
+export function resolveEntities(store: DataStore, query: string, type?: EntityType): ResolvedEntity[] {
   const all = graphIndex(store).folded.filter(({ entity }) => !type || entity.type === type);
   const raw = query.trim();
-  const q = fold(raw);
+  const q = fold(raw).trim();
   if (!q) return [];
   const curator = config.access === "curator";
   // Typed ids from either vocabulary (`item:9902` = `research_item:9902`).
   const typed = canonicalTypedId(raw);
   // A person's full name matches in either order ("Fernand Bationo" = "Bationo, Fernand").
   const key = nameKey(raw);
-  let exact = all.filter(({ entity, label, key: k }) =>
-    entity.id === typed || (entity.omeka_id != null && String(entity.omeka_id) === raw) || label === q || (!!k && k === key)).map(({ entity }) => entity);
+  const isExact = (n: FoldedName): boolean => n.text === q || (!!n.key && n.key === key);
+  const viaVariant = (test: (n: FoldedName) => boolean) => ({ entity, variants }: (typeof all)[number]): ResolvedEntity[] => {
+    const hit = variants.find(test);
+    return hit ? [{ ...entity, matched_variant: hit.name }] : [];
+  };
+  let exact: ResolvedEntity[] = all.filter(({ entity, label }) =>
+    entity.id === typed || (entity.omeka_id != null && String(entity.omeka_id) === raw) || isExact(label)).map(({ entity }) => entity);
+  if (!exact.length) exact = all.flatMap(viaVariant(isExact));
   if (exact.length) {
     // A retired private duplicate gives way to its public namesake (curator mode).
     if (curator && exact.length > 1) {
@@ -204,9 +229,13 @@ export function resolveEntities(store: DataStore, query: string, type?: EntityTy
     return curator ? exact.map((e) => withPointer(store, e)) : exact;
   }
   const isPrivate = (e: Entity): number => (curator && authorityOf(store, e)?.record.visibility === "private" ? 1 : 0);
-  const partial = all.filter(({ entity, label }) => label.includes(q) || (entity.type === "person" && nameMatchesQuery(entity.label, raw)))
-    .map(({ entity }) => entity)
-    .sort((a, b) => a.label.localeCompare(b.label) || isPrivate(a) - isPrivate(b) || a.id.localeCompare(b.id));
+  const isPartial = (n: FoldedName): boolean => n.text.includes(q) || (n.key !== undefined && nameMatchesQuery(n.name, raw));
+  const ordered = (found: ResolvedEntity[]): ResolvedEntity[] =>
+    found.sort((a, b) => a.label.localeCompare(b.label) || isPrivate(a) - isPrivate(b) || a.id.localeCompare(b.id));
+  const partial = [
+    ...ordered(all.filter(({ label }) => isPartial(label)).map(({ entity }) => entity)),
+    ...ordered(all.filter(({ label }) => !isPartial(label)).flatMap(viaVariant(isPartial))),
+  ];
   return curator ? partial.map((e) => withPointer(store, e)) : partial;
 }
 

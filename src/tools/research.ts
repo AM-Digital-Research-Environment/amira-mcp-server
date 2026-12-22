@@ -5,14 +5,14 @@ import { z } from "zod";
 import { refreshStatus } from "../data.js";
 import { callStore } from "./callStore.js";
 import { allowFullText, allowStructured } from "../exposure.js";
-import { CORPORA, } from "../types.js";
-import { entityGraph, entityEdges, entitySchema, entityTypes, edgeSchema, evidenceSchema, graphIndex, resolveEntities } from "../entityGraph.js";
+import { CORPORA } from "../types.js";
+import { entityGraph, entityEdges, entitySchema, entityTypes, edgeSchema, evidenceSchema, graphIndex, resolveEntities, resolvedEntitySchema } from "../entityGraph.js";
 import { researchFilterError, researchFilters, selectResearchItems } from "../researchItemQuery.js";
 import { foldCached, fold, foldedMatches } from "../text.js";
 import { APP_UI_META } from "./apps.js";
 import { snapshotId } from "../snapshotIdentity.js";
 import { retainedSnapshots, snapshotDiff } from "../snapshotHistory.js";
-import { itemUrl, } from "../urls.js";
+import { itemUrl } from "../urls.js";
 import { canonicalTypedId, parseTypedId, stripTypedId } from "../typedIds.js";
 import { itemsOfCollection, resolveCollection } from "../collections.js";
 import { semanticCoverage } from "../semantic.js";
@@ -60,7 +60,7 @@ const PRIVATE_MATCHED_IN = { research_item: "restricted_fulltext", publication: 
 // Output schemas, hoisted so each tool's callback can be typed against its
 // schema (ReplyFor, src/tools/responses.ts). schemaOnce still builds each
 // one once per process, on first use.
-const resolveEntityOut = () => z.object({ ...pageShape, results: z.array(entitySchema), ambiguous: z.boolean(), snapshot_id: z.string(),
+const resolveEntityOut = () => z.object({ ...pageShape, results: z.array(resolvedEntitySchema), ambiguous: z.boolean(), snapshot_id: z.string(),
   suggestions: z.array(z.object({ id: z.string(), name: z.string(), amira_url: citedUrl() })).optional(), hint: z.string().optional() });
 const getEntityGraphOut = () => z.object({ snapshot_id: z.string(), seed: z.string(), nodes: z.array(entitySchema).optional(), edges: z.array(edgeSchema).optional(),
   total_edges: z.number().optional(), truncated: z.boolean().optional(), bounds: z.object({ max_nodes: z.number(), max_edges: z.number(), hops: z.number() }).optional(),

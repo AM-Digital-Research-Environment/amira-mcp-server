@@ -120,7 +120,7 @@ test("OPTIONS preflight answers 204 with both protocol revisions' headers", asyn
       "mcp-method", "mcp-name", "x-mcp-header"]) {
       assert.ok(allowed.includes(header), `preflight allows ${header}`);
     }
-    assert.equal(res.headers["access-control-expose-headers"], "Mcp-Session-Id");
+    assert.equal(res.headers["access-control-expose-headers"], "Retry-After, WWW-Authenticate");
     assert.equal(res.headers["access-control-max-age"], "86400");
   }
 });

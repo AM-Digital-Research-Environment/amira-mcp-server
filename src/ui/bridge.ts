@@ -116,8 +116,8 @@ function canShare(): boolean {
 function selectionStatus(): void {
   const element = document.getElementById("selection-status");
   if (!element || !canShare()) return;
-  element.textContent = syncState === "shared" ? "Selection shared with the assistant."
-    : syncState === "failed" ? "Could not share the selection with the assistant." : "Sharing the selection with the assistant…";
+  element.textContent = syncState === "shared" ? "View shared with the assistant."
+    : syncState === "failed" ? "Could not share this view with the assistant." : "Sharing this view with the assistant…";
 }
 
 const bridge = {

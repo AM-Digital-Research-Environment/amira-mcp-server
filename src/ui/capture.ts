@@ -51,7 +51,7 @@ export function standaloneSvg(svg: SVGSVGElement, background: string): { text: s
     const inline = PROPERTIES.map((p) => [p, style.getPropertyValue(p)] as const).filter(([, v]) => v !== "" && v !== "normal")
       .map(([p, v]) => `${p}:${v}`).join(";");
     if (inline) copy.setAttribute("style", inline);
-    for (const attribute of ["class", "tabindex", "role", "data-pick", "data-place", "data-place-id", "aria-label"]) copy.removeAttribute(attribute);
+    for (const attribute of ["class", "tabindex", "role", "data-roving", "data-mark", "data-pick", "data-place", "data-place-id", "aria-label"]) copy.removeAttribute(attribute);
   });
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   clone.setAttribute("width", String(width));

@@ -35,8 +35,7 @@ test("the app page is self-contained: no external script, stylesheet or other fe
 test("view CSS is scoped to its view, so one view's table widths cannot reach another's", () => {
   const css = /<style>([\s\S]*?)<\/style>/.exec(PAGE)[1];
   for (const scoped of ['[data-view="map"] table { table-layout: fixed; }', '[data-view="map"] th:nth-child(1) { width: 32%; }',
-    '[data-view="bibliography"] th:first-child { width: 50px; }', '[data-view="graph"] th:last-child { width: 100px; }',
-    '@media (max-width: 480px) { [data-view="graph"] .graph { overflow-x: auto; }']) {
+    '[data-view="bibliography"] th:first-child { width: 50px; }', '[data-view="graph"] th:last-child { width: 100px; }']) {
     assert.ok(css.includes(scoped), scoped);
   }
   // Every rule after the shared theme belongs to one view.

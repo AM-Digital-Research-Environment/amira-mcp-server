@@ -243,3 +243,34 @@ test("C18 get_snapshot_changes: explains missing history, validates ids, cites n
   assert.equal(deleted.id, 101);
   assert.ok(!("amira_url" in deleted), "a deleted record has no page to cite");
 });
+
+// --- review of 2026-12-22 ------------------------------------------------------------
+
+test("exports: CSV text that a spreadsheet would run as a formula is neutralised; ordinary cells are untouched", async () => {
+  const store = lib.currentStore();
+  const [first] = store.items;
+  const { title } = first;
+  first.title = "=HYPERLINK(\"https://example.org\")";
+  try {
+    const csv = (await conn.client.readResource({ uri: lib.exportUri("research_items", "csv", {}) })).contents[0].text;
+    assert.ok(csv.includes("\"'=HYPERLINK(\"\"https://example.org\"\")\""), csv.slice(0, 400));
+    assert.doesNotMatch(csv, /(?:^|,|")=HYPERLINK/m);
+  } finally {
+    first.title = title;
+  }
+});
+
+test("BibTeX cites the AMIRA page when a publication has no DOI or link, as RIS and CSL-JSON do", () => {
+  const p = { ...fixture.data.publications[0], doi: null, urls: [] };
+  const page = lib.itemUrl(p.o_id);
+  assert.ok(lib.publicationCitation(p, "bibtex").export.includes(`url = {${page}}`));
+  assert.ok(lib.publicationCitation(p, "ris").export.includes(`UR  - ${page}`));
+  assert.equal(lib.publicationCitation(p, "csl-json").export.URL, page);
+});
+
+test("search ranks a quoted title like the plain one", async () => {
+  const { title, o_id } = fixture.data.research_items.find((i) => i.title.split(" ").length > 2);
+  const plain = (await call("search", { query: title })).results;
+  assert.equal(plain[0].id, `item:${o_id}`);
+  assert.deepEqual((await call("search", { query: `"${title}"` })).results.map((r) => r.id), plain.map((r) => r.id));
+});

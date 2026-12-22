@@ -98,6 +98,7 @@ function records(name, offset, id) {
 // titles are data; selectionContext.ts bounds and labels them.
 function share() {
   save();
+  askLabel(!!picked);
   const f = active.filters || {},
     rows = active.results || [];
   const place =
@@ -148,6 +149,166 @@ function share() {
     records_label: "research items at the selected place",
   });
 }
+// --- the visible part of the world -------------------------------------------------
+// Positions are outline units: 720 × 360 for the whole world, two per degree.
+// The page draws in pixels: `scale` pixels per unit around the centre (cx, cy),
+// so markers and their outlines keep their size at every zoom.
+const AFRICA = { x0: 320, x1: 472, y0: 102, y1: 252 }; // 20°W–56°E, 39°N–36°S
+const MAX_SCALE = 12;
+/** @typedef {{ x: number, y: number, r: number, visible: Element, hit: Element }} Marker */
+/** @param {ToolData} r a place with coordinates */
+const unitX = (r) => (r.longitude + 180) * 2;
+/** @param {ToolData} r a place with coordinates */
+const unitY = (r) => (90 - r.latitude) * 2;
+/** @param {number} v @param {number} lo @param {number} hi */
+const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+/**
+ * The smallest box around the mapped places, with a margin.
+ * @param {ToolData[]} mapped
+ */
+function placesBox(mapped) {
+  const xs = mapped.map(unitX),
+    ys = mapped.map(unitY);
+  return { x0: Math.min(...xs) - 8, x1: Math.max(...xs) + 8, y0: Math.min(...ys) - 8, y1: Math.max(...ys) + 8 };
+}
+/** @param {ToolData} r a place with coordinates */
+const inAfrica = (r) => unitX(r) > AFRICA.x0 && unitX(r) < AFRICA.x1 && unitY(r) > AFRICA.y0 && unitY(r) < AFRICA.y1;
+
+/**
+ * Draw the map of `mapped` in its holder, and wire its zoom buttons, dragging
+ * and keyboard. It opens on Africa when most of the listed places lie there
+ * (the buttons say how many), else on all of them.
+ * @param {ToolData[]} mapped
+ */
+function drawMap(mapped) {
+  const holder = /** @type {HTMLElement} */ (document.querySelector(".map")),
+    svg = holder.querySelector("svg"),
+    land = svg.querySelector(".land"),
+    circles = svg.querySelectorAll("circle.place"),
+    hits = svg.querySelectorAll("circle.place-hit");
+  /** @type {Marker[]} */
+  const markers = mapped.map((r, i) => ({ x: unitX(r), y: unitY(r), r: Number(circles[i].getAttribute("r")), visible: circles[i], hit: hits[i] }));
+  const african = mapped.filter(inAfrica).length;
+  /** @type {"africa" | "all" | null} the region on screen, or null once zoomed or moved */
+  let region = african > mapped.length / 2 && african < mapped.length ? "africa" : "all";
+  let W = 720,
+    H = 360,
+    scale = 1,
+    cx = 360,
+    cy = 180;
+
+  const paint = function () {
+    // Never past the edges of the world.
+    scale = clamp(scale, Math.max(W / 720, H / 360), MAX_SCALE);
+    cx = clamp(cx, W / scale / 2, 720 - W / scale / 2);
+    cy = clamp(cy, H / scale / 2, 360 - H / scale / 2);
+    const dx = W / 2 - cx * scale,
+      dy = H / 2 - cy * scale;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    land.setAttribute("transform", `matrix(${scale} 0 0 ${scale} ${dx} ${dy})`);
+    for (const m of markers)
+      for (const circle of [m.visible, m.hit]) {
+        circle.setAttribute("cx", (m.x * scale + dx).toFixed(1));
+        circle.setAttribute("cy", (m.y * scale + dy).toFixed(1));
+      }
+    document.querySelectorAll("[data-region]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.region === region));
+    });
+  };
+  const fit = function () {
+    if (!markers.length) return paint();
+    const box = region === "africa" ? AFRICA : placesBox(mapped);
+    scale = Math.min(W / (box.x1 - box.x0), H / (box.y1 - box.y0));
+    cx = (box.x0 + box.x1) / 2;
+    cy = (box.y0 + box.y1) / 2;
+    paint();
+  };
+  fitChart(holder, 720, function (width) {
+    W = width;
+    H = Math.round(Math.max(width / 2, 280));
+    if (region) fit();
+    else paint();
+  });
+
+  const tools = document.querySelector(".map-tools");
+  if (tools)
+    tools.addEventListener("click", function (event) {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.dataset.region) {
+        region = button.dataset.region;
+        fit();
+      } else {
+        // Zoom around the opened place, else around the middle of the view.
+        const open = markers.find((m) => m.visible.classList.contains("picked"));
+        if (open) {
+          cx = open.x;
+          cy = open.y;
+        }
+        region = null;
+        scale *= Number(button.dataset.zoom);
+        paint();
+      }
+    });
+  // A place reached by keyboard or from the table comes into view.
+  holder.addEventListener("focusin", function (event) {
+    const m = markers.find((m) => m.visible === event.target);
+    if (!m) return;
+    if (Math.abs(m.x - cx) * scale < W / 2 - 12 && Math.abs(m.y - cy) * scale < H / 2 - 12) return;
+    region = null;
+    cx = m.x;
+    cy = m.y;
+    paint();
+  });
+  // Drag to move. The click that ends a drag opens no place.
+  /** @type {{ x: number, y: number, cx: number, cy: number, moved: boolean } | null} */
+  let drag = null;
+  holder.addEventListener("pointerdown", function (event) {
+    if (event.button === 0) drag = { x: event.clientX, y: event.clientY, cx: cx, cy: cy, moved: false };
+  });
+  holder.addEventListener("pointermove", function (event) {
+    if (!drag) return;
+    const dx = event.clientX - drag.x,
+      dy = event.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 5) return;
+      drag.moved = true;
+      holder.setPointerCapture(event.pointerId);
+      holder.classList.add("dragging");
+    }
+    region = null;
+    cx = drag.cx - dx / scale;
+    cy = drag.cy - dy / scale;
+    paint();
+  });
+  let dragged = false;
+  for (const type of ["pointerup", "pointercancel"])
+    holder.addEventListener(type, function () {
+      dragged = Boolean(drag && drag.moved);
+      drag = null;
+      holder.classList.remove("dragging");
+      setTimeout(function () {
+        dragged = false;
+      });
+    });
+  holder.addEventListener(
+    "click",
+    function (event) {
+      if (dragged) event.stopPropagation();
+    },
+    true,
+  );
+}
+/**
+ * The map's buttons: the regions with their number of places, and zoom.
+ * @param {ToolData[]} mapped
+ */
+function mapTools(mapped) {
+  const african = mapped.filter(inAfrica).length;
+  return `<div class="map-tools" role="group" aria-label="Map area">${
+    african && african < mapped.length ? `<button type="button" data-region="africa">Africa · ${african}</button>` : ""
+  }<button type="button" data-region="all">All places · ${mapped.length}</button><button type="button" data-zoom="1.6" aria-label="Zoom in">+</button><button type="button" data-zoom="0.625" aria-label="Zoom out">−</button></div>`;
+}
 /** @param {ToolData} d */
 function render(d) {
   // This result supersedes every map or records request still loading.
@@ -179,35 +340,23 @@ function render(d) {
         Math.abs(r.longitude) <= 180
       );
     });
-  const svg = [
-    '<svg viewBox="0 0 720 360" role="group" aria-label="Research locations on a world map"><path class="land" d="__OUTLINE__"/>',
-  ];
-  mapped.forEach(function (r) {
-    const x = (r.longitude + 180) * 2,
-      y = (90 - r.latitude) * 2;
-    svg.push(
-      '<circle role="button" tabindex="0" class="place ' +
-        (r.coordinate_scope === "hierarchy_root" ? "root" : "") +
-        '" data-place-id="' +
-        (r.omeka_id || "") +
-        '" data-place="' +
-        esc(r.name) +
-        '" aria-label="Browse ' +
-        esc(r.name) +
-        '" cx="' +
-        x +
-        '" cy="' +
-        y +
-        '" r="' +
-        Math.max(3, Math.min(10, Math.sqrt(r.item_count) / 3)) +
-        '"><title>' +
-        esc(r.name) +
-        ": " +
-        r.item_count +
-        " items</title></circle>",
-    );
-  });
-  svg.push("</svg>");
+  // Larger, unseen targets lie under all the markers: a tap beside a small
+  // marker opens it, and a marker is never covered by a neighbour's target.
+  // drawMap sets the positions.
+  /** @param {ToolData} r */
+  const target = (r) => `data-place-id="${esc(r.omeka_id || "")}" data-place="${esc(r.name)}"`;
+  const svg =
+    '<svg viewBox="0 0 720 360" role="group" data-roving aria-label="Research locations on a map. Arrow keys move between places."><path class="land" d="__OUTLINE__"/>' +
+    mapped.map((r) => `<circle class="place-hit" ${target(r)} r="12"/>`).join("") +
+    mapped
+      .map(
+        (r, i) =>
+          `<circle ${markAttributes(i)} class="place${r.coordinate_scope === "hierarchy_root" ? " root" : ""}" ${target(r)}` +
+          ` aria-label="Browse ${esc(r.name)}, ${r.item_count} items" r="${clamp(Math.sqrt(r.item_count) / 3, 4, 12).toFixed(1)}">` +
+          `<title>${esc(r.name)}: ${r.item_count} items</title></circle>`,
+      )
+      .join("") +
+    "</svg>";
   const scope = (d.filters || {}).filters,
     country = {
       name: "country",
@@ -236,12 +385,13 @@ function render(d) {
       rows.length +
       " returned places have coordinates · " +
       (d.items_without_place || 0) +
-      " matching items have no place</p>" +
+      (d.items_without_place === 1 ? " matching item has no place</p>" : " matching items have no place</p>") +
       filterForm +
+      mapTools(mapped) +
       '<div class="map">' +
-      svg.join("") +
+      svg +
       "</div>" +
-      '<p class="note">Hollow markers show hierarchy roots, which may represent whole countries. Coordinates are catalogue locations, not inferred item positions. Counts include descendants and overlap. Made with Natural Earth.</p>' +
+      '<p class="note">Hollow markers show hierarchy roots, which may represent whole countries. Coordinates are catalogue locations, not inferred item positions. Counts include descendants and overlap. Drag the map to move it. Made with Natural Earth.</p>' +
       "<table><caption>All returned places, including missing coordinates</caption><thead><tr><th>Place</th><th>Within</th><th>Items</th><th>Coordinates</th></tr></thead><tbody>" +
       rows
         .map(function (r) {
@@ -274,6 +424,7 @@ function render(d) {
       "</p>" +
       (d.has_more ? '<button id="more-places">Next places</button>' : "") +
       '<section id="map-evidence" class="evidence" aria-live="polite"></section>';
+  if (rows.length) drawMap(mapped);
   pickerMount(country, countries(scope), countryList);
   share();
   if (apply) applyRestore(apply);

@@ -162,78 +162,209 @@ function pickerMount(p, load, shown) {
 
 // --- ranked bars -----------------------------------------------------------------
 /**
- * A horizontal ranked-bar chart as an SVG string, drawn from `[label, value]`
- * rows. Single series, so the fill carries no identity; the value is direct-
- * labelled at the end of each bar, which doubles as the accessible text
- * alternative and removes the need for an x-axis.
+ * A horizontal ranked-bar chart from `[label, value]` rows. HTML, not SVG: the
+ * bars stretch with the panel while the text keeps its size (a scaled SVG drew
+ * it at 6 px in a narrow panel). Single series, so the fill carries no
+ * identity; the value is direct-labelled at the end of each bar. The same
+ * numbers follow in a table, so the chart is one image to a screen reader.
  * @param {any[]} rows
- * @param {Record<string, any>} [opts]
+ * @param {string} label
  * @returns {string}
  */
-function barChart(rows, opts) {
-  opts = opts || {};
+function barChart(rows, label) {
   const esc = window.amiraApp.esc;
   if (!rows.length) return '<p class="empty">No data.</p>';
-  const ROW = 20,
-    GAP = 2,
-    LABEL_W = opts.labelWidth || 132,
-    VALUE_W = 44,
-    PAD_R = 4;
-  const W = 460,
-    H = rows.length * (ROW + GAP);
-  const max =
-    rows.reduce(function (m, r) {
-      return Math.max(m, r[1]);
-    }, 0) || 1;
-  const trackW = W - LABEL_W - VALUE_W - PAD_R;
-  const out = [
-    '<svg viewBox="0 0 ' +
-      W +
-      " " +
-      H +
-      '" role="img" aria-label="' +
-      esc(opts.label || "ranked bar chart") +
-      '" preserveAspectRatio="xMinYMin meet">',
-  ];
-  rows.forEach(function (r, i) {
-    const y = i * (ROW + GAP);
-    const w = Math.max(1.5, (r[1] / max) * trackW);
-    out.push(
-      '<text class="axis" x="' +
-        (LABEL_W - 8) +
-        '" y="' +
-        (y + ROW / 2 + 3.5) +
-        '" text-anchor="end">' +
-        esc(r[0]) +
-        "</text>",
-    );
-    // 4px rounded data-end, anchored to the baseline at x = LABEL_W.
-    out.push(
-      '<rect class="bar" x="' +
-        LABEL_W +
-        '" y="' +
-        (y + 3) +
-        '" width="' +
-        w.toFixed(1) +
-        '" height="' +
-        (ROW - 6) +
-        '" rx="3"><title>' +
-        esc(r[0]) +
-        ": " +
-        r[1] +
-        "</title></rect>",
-    );
-    out.push(
-      '<text class="val" x="' + (LABEL_W + w + 6).toFixed(1) + '" y="' + (y + ROW / 2 + 3.5) + '">' + r[1] + "</text>",
-    );
+  const max = rows.reduce((m, r) => Math.max(m, r[1]), 0) || 1;
+  return `<div class="bars" role="img" aria-label="${esc(label)}">${rows
+    .map(
+      (r) =>
+        `<div class="bar-row" title="${esc(r[0])}: ${r[1]}"><span class="bar-label">${esc(r[0])}</span><span class="bar-track">` +
+        `<span class="bar-fill" style="width:${Math.max(0.5, (r[1] / max) * 100).toFixed(1)}%"></span><span class="bar-value">${r[1]}</span></span></div>`,
+    )
+    .join("")}</div>`;
+}
+
+// --- charts drawn at their real size ----------------------------------------------
+/**
+ * Draw a chart at its holder's width and again when that width changes, so one
+ * SVG unit is one pixel and text keeps its size. `fallback` is the width used
+ * where the page has no layout (the tests' DOM).
+ * @param {HTMLElement} holder
+ * @param {number} fallback
+ * @param {(width: number) => void} draw
+ */
+function fitChart(holder, fallback, draw) {
+  let drawn = 0;
+  const paint = function () {
+    const width = Math.round(holder.clientWidth) || fallback;
+    if (width === drawn) return;
+    drawn = width;
+    // A redraw replaces the marks: hand the focus to the same mark's new copy.
+    const marks = () => /** @type {Element[]} */ (Array.from(holder.querySelectorAll("[data-mark]")));
+    const at = marks().indexOf(/** @type {Element} */ (document.activeElement));
+    draw(width);
+    if (at >= 0 && marks()[at]) marks()[at].focus();
+  };
+  paint();
+  if (typeof ResizeObserver !== "function") return;
+  const observer = new ResizeObserver(function () {
+    if (holder.isConnected) paint();
+    else observer.disconnect();
   });
-  out.push("</svg>");
-  return out.join("");
+  observer.observe(holder);
+}
+
+// --- one tab stop per chart ---------------------------------------------------------
+// The marks of a chart (`data-mark`) inside a `data-roving` group share one tab
+// stop: Tab enters the chart, arrow keys, Home and End move between its marks,
+// and Tab leaves it. A map of 100 places used to be 100 tab stops. A view marks
+// up its first mark with tabindex 0 and the others with -1.
+
+/** @param {number} i a mark's position in its chart */
+function markAttributes(i) {
+  return `role="button" data-mark tabindex="${i ? -1 : 0}"`;
+}
+/** @param {Element} mark */
+function rovingMarks(mark) {
+  return /** @type {Element[]} */ (Array.from(mark.closest("[data-roving]").querySelectorAll("[data-mark]")));
+}
+document.addEventListener("focusin", function (event) {
+  const mark = event.target?.closest?.("[data-roving] [data-mark]");
+  if (mark) for (const m of rovingMarks(mark)) m.setAttribute("tabindex", m === mark ? "0" : "-1");
+});
+document.addEventListener("keydown", function (event) {
+  const mark = event.target?.closest?.("[data-roving] [data-mark]");
+  if (!mark || event.altKey || event.ctrlKey || event.metaKey) return;
+  const marks = rovingMarks(mark),
+    at = marks.indexOf(mark),
+    /** @type {Record<string, number>} */
+    to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: marks.length - 1 },
+    next = marks[(to[event.key] + marks.length) % marks.length];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+});
+
+// --- the radial hub -----------------------------------------------------------------
+// The diagram of the related and graph views: a seed at the centre, one labelled
+// angular sector per type, one spoke per neighbour. The label ring plus the
+// longest label must fit inside the viewBox, which clips; HUB.LABEL_CHARS and
+// the " · n" suffix set that width. Labels sit on a common ring: at the spokes'
+// ends, two neighbours of similar count collided.
+const HUB = { W: 700, C: 350, R_SEED: 46, R0: 58, LEN_MAX: 100, R_LABEL: 176, LABEL_CHARS: 24 };
+/**
+ * @param {string} s
+ * @param {number} n
+ * @returns {string}
+ */
+function clipText(s, n) {
+  s = String(s);
+  return s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`;
+}
+/**
+ * The point at `angle` degrees (0 = twelve o'clock, clockwise) and radius `r`.
+ * @param {number} angle
+ * @param {number} r
+ */
+function hubPoint(angle, r) {
+  const a = ((angle - 90) * Math.PI) / 180;
+  return [HUB.C + r * Math.cos(a), HUB.C + r * Math.sin(a)].map((v) => v.toFixed(1));
+}
+/**
+ * @param {string} cls
+ * @param {number} angle
+ * @param {number} r1
+ * @param {number} r2
+ * @param {string} [title] markup
+ */
+function hubLine(cls, angle, r1, r2, title) {
+  const [x1, y1] = hubPoint(angle, r1),
+    [x2, y2] = hubPoint(angle, r2);
+  return `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${title ? `<title>${title}</title>` : ""}</line>`;
+}
+/**
+ * Text along a spoke, turned so it never reads upside down.
+ * @param {string} cls
+ * @param {number} angle
+ * @param {number} r
+ * @param {string} body markup
+ */
+function hubText(cls, angle, r, body) {
+  const [x, y] = hubPoint(angle, r),
+    right = angle <= 180;
+  return (
+    `<text class="${cls}" transform="translate(${x},${y}) rotate(${(right ? angle - 90 : angle + 90).toFixed(1)})"` +
+    ` text-anchor="${right ? "start" : "end"}" dominant-baseline="middle">${body}</text>`
+  );
+}
+/**
+ * The seed's disc with its name, wrapped on the raw text and escaped per line
+ * (escaping first measured "&amp;" as five characters), and its type.
+ * @param {string} name
+ * @param {string} type
+ */
+function hubSeed(name, type) {
+  const esc = window.amiraApp.esc,
+    PER_LINE = 14;
+  /** @type {string[]} */
+  let lines = [];
+  for (const word of clipText(name, 40).split(" ")) {
+    const joined = `${lines[lines.length - 1] || ""} ${word}`.trim();
+    if (lines.length && joined.length <= PER_LINE) lines[lines.length - 1] = joined;
+    else if (word) lines.push(clipText(word, PER_LINE + 1));
+  }
+  lines = lines.slice(0, 3);
+  const y = HUB.C - (lines.length - 1) * 6 - 5;
+  return (
+    `<circle class="seed" cx="${HUB.C}" cy="${HUB.C}" r="${HUB.R_SEED}"/>` +
+    lines.map((ln, i) => `<text class="seedlab" x="${HUB.C}" y="${y + i * 12}" text-anchor="middle">${esc(ln)}</text>`).join("") +
+    `<text class="seedsub" x="${HUB.C}" y="${y + lines.length * 12 + 2}" text-anchor="middle">${esc(type)}</text>`
+  );
+}
+/**
+ * @typedef {{ name: string, count: number, derived?: boolean, title?: string }} HubRow
+ * @param {{ label: string, role: string, name: string, type: string, sectors: { heading: string, rows: HubRow[] }[],
+ *   wrap?: (spoke: string, row: any, index: number) => string }} hub
+ *   `label` names the figure; `title` is a spoke's own tooltip (text); `wrap` encloses a spoke's markup.
+ * @returns {string}
+ */
+function hubSvg(hub) {
+  const esc = window.amiraApp.esc,
+    rows = hub.sectors.flatMap((s) => s.rows),
+    max = rows.reduce((m, r) => Math.max(m, r.count), 0) || 1;
+  // One empty slot per sector holds its heading, so a heading never shares a
+  // radius with a spoke.
+  const step = 360 / (rows.length + hub.sectors.length || 1);
+  let slot = 0,
+    index = 0;
+  const out = [];
+  for (const sector of hub.sectors) {
+    out.push(hubText("sector", (slot++ + 0.5) * step, HUB.R_SEED + 8, esc(sector.heading)));
+    for (const row of sector.rows) {
+      const angle = (slot++ + 0.5) * step,
+        // Square-root length: one strong neighbour would otherwise shrink
+        // every other spoke to a dot.
+        end = HUB.R0 + Math.max(8, Math.sqrt(row.count / max) * HUB.LEN_MAX);
+      const spoke =
+        hubLine(`spoke${row.derived ? " derived" : ""}`, angle, HUB.R0, end, row.title && esc(row.title)) +
+        (HUB.R_LABEL - 4 > end + 3 ? hubLine("leader", angle, end + 3, HUB.R_LABEL - 4) : "") +
+        hubText("label", angle, HUB.R_LABEL, `${esc(clipText(row.name, HUB.LABEL_CHARS))} · ${row.count}`);
+      out.push(hub.wrap ? hub.wrap(hubLine("hit", angle, HUB.R0, HUB.R_LABEL) + spoke, row, index++) : spoke);
+    }
+  }
+  return `<svg viewBox="0 0 ${HUB.W} ${HUB.W}" role="${hub.role}" aria-label="${esc(hub.label)}">${out.join("")}${hubSeed(hub.name, hub.type)}</svg>`;
+}
+/** In a panel narrower than the hub, which then scrolls, start at its centre. */
+function centreHub() {
+  const holder = document.querySelector(".hub");
+  if (holder) holder.scrollLeft = (holder.scrollWidth - holder.clientWidth) / 2;
 }
 
 // --- the selection ----------------------------------------------------------------
 // "Ask about this selection" and the sharing status line, for the views that
-// keep a selection (bibliography, map, graph). The button appears only when
+// keep a selection (bibliography, map, graph). While nothing is selected the
+// button reads "Ask about this view": the filters and counts are shared either
+// way (askLabel, called wherever a view shares). The button appears only when
 // the host accepts app messages, the status line only when it accepts context
 // updates, and the row not at all on a host that takes neither. One delegated
 // listener serves every render.
@@ -247,10 +378,15 @@ function selectionControls() {
   if (!ask && !share) return "";
   return (
     '<div class="controls">' +
-    (ask ? '<button type="button" id="ask-selection">Ask about this selection</button>' : "") +
+    (ask ? '<button type="button" id="ask-selection">Ask about this view</button>' : "") +
     (share ? '<span id="selection-status" class="note" role="status"></span>' : "") +
     "</div>"
   );
+}
+/** Name the Ask button after what it asks about. @param {boolean} selected */
+function askLabel(selected) {
+  const button = document.getElementById("ask-selection");
+  if (button) button.textContent = selected ? "Ask about this selection" : "Ask about this view";
 }
 document.addEventListener("click", function (event) {
   const button = event.target && event.target.closest && event.target.closest("#ask-selection");

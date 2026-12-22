@@ -25,7 +25,7 @@ const CSS = String.raw`
 }
 .tile .k { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 1px; }
 .tile .sub2 { display: block; font-size: 10px; color: var(--ink-muted); margin-top: 2px; }
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 20px; }
 .panel { min-width: 0; }
 `;
 
