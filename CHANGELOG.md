@@ -5,7 +5,7 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## Unreleased
+## 1.50.0 — 2026-12-22
 
 - **Recorded name variants resolve.** `resolve_entity`, `find_related` with
   `entity_type=person` and the graph view's "Find an entity" compared a name
