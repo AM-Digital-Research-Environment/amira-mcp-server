@@ -12,6 +12,8 @@ force and what comes next.
   labels as text and matched nothing. A subject id now matches that one heading
   (also a place or person used as a heading), a place id that place and all it
   contains, and an unknown id is an error. Names match as before.
+- **`hono` 4.13.28**, for an advisory on its AWS Lambda adapters
+  (GHSA-fchq-xxfc-3c5m), which this server does not use.
 
 ## 1.50.0 — 2026-12-22
 
