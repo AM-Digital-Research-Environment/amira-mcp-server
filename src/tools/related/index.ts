@@ -15,7 +15,7 @@ import { chronicleCredits, collaborativeRole } from "../../personCredits.js";
 import { recordLinks } from "../../recordLinks.js";
 import { placeMatcher } from "../../researchItemQuery.js";
 import { fold } from "../../text.js";
-import { stripTypedId } from "../../typedIds.js";
+import { parseTypedId, stripTypedId } from "../../typedIds.js";
 import type { ChronicleRec, LinkedRef, ProjectRec, PublicationRec, ResearchItemRec } from "../../types.js";
 import { itemUrl } from "../../urls.js";
 import {
@@ -46,8 +46,8 @@ export function registerRelatedTools(server: Server, tools: ToolMap): void {
             "article, related by full text. record: any embedded record, related by meaning"),
         value: textParam()
           .describe(
-            "The entity to pivot on. subject: substring of a heading ('Islam'). location: any level of " +
-              "the city→country hierarchy ('Nigeria' includes Lagos items). person: a name in either " +
+            "The entity to pivot on. subject: substring of a heading ('Islam'), or one heading's id ('subject:2456'). " +
+              "location: a name or id at any level of the city→country hierarchy ('Nigeria' includes Lagos items). person: a name in either " +
               "order, accent-insensitive ('Beier, Ulli'). project: an Omeka id ('37700'), a legacy key, " +
               "or the project name or whole words of it. research_item: an item id ('27733' or 'research_item:27733'), " +
               "not a text query. record: an omeka_id or typed id ('publication:29919')",
@@ -100,6 +100,49 @@ function resolveProject(store: DataStore, value: string): { project: ProjectRec 
   return { error: errorResult("not_found", `${message} Find one with search_projects.`, { suggested_tool: "search_projects", terse: message }) };
 }
 
+/**
+ * Every heading by its id. Records also use places, people and organisations as
+ * subjects ("Nigeria", "Shakespeare, William"): list_subjects gives their ids,
+ * the subject authorities do not hold them.
+ */
+function subjectNames(store: DataStore): Map<number, string> {
+  return store.cached("related:subject-names", () => {
+    const names = new Map(store.subjects.map((s) => [s.o_id, s.name]));
+    for (const { subjects } of [...store.items, ...store.publications, ...store.chronicles]) {
+      for (const s of subjects) if (s.o_id != null && !names.has(s.o_id)) names.set(s.o_id, s.label);
+    }
+    return names;
+  });
+}
+
+/**
+ * The subject or place an id names: `subject:2456`, or the bare Omeka id when
+ * no label holds that text ("1960" stays a search for the decade's headings).
+ * null when the value is a name. Ids used to be compared with the labels as
+ * text, so an id from resolve_entity matched nothing.
+ */
+function resolveAuthority(store: DataStore, type: "subject" | "location", value: string):
+{ record: { o_id: number; name: string } } | { error: ReturnType<typeof errorResult> } | null {
+  const typed = parseTypedId(value);
+  const isTyped = typed?.kind === type && /^\d+$/.test(typed.key);
+  const key = isTyped ? typed.key : value.trim();
+  if (!/^\d+$/.test(key)) return null;
+  const names = type === "subject" ? subjectNames(store) : new Map(store.locations.map((l) => [l.o_id, l.name]));
+  if (!isTyped && [...names.values()].some((name) => containsCI(name, key))) return null;
+  const name = names.get(Number(key));
+  if (name !== undefined) return { record: { o_id: Number(key), name } };
+  if (!isTyped) return null;
+  const list = type === "subject" ? "list_subjects" : "list_locations";
+  const message = `No ${type} with the id '${value.trim()}'.`;
+  return { error: errorResult("not_found", `${message} Find one with ${list}.`, { suggested_tool: list, terse: message }) };
+}
+
+/** The seed as an entity: of the pivot's type, or the place or person a heading stands for. */
+function seedEntity(store: DataStore, type: "subject" | "location" | "person" | "project", oId: number) {
+  const own = resolveEntities(store, `${type}:${oId}`, type);
+  return own.length ? own : resolveEntities(store, String(oId)).filter((e) => e.omeka_id === oId);
+}
+
 /** Distinct values that matched a substring or place pivot, most frequent first: what the counts pool. */
 function pooledValues(refs: Iterable<LinkedRef>): { name: string; count: number }[] {
   const tally = new Map<string, { name: string; count: number }>();
@@ -134,13 +177,21 @@ function relatedByEntity(store: DataStore, type: "subject" | "location" | "perso
     if ("error" in resolved) return resolved.error;
     project = resolved.project;
   }
+  // A subject or place named by id is that record (a place with all it
+  // contains), not every heading that holds its label.
+  const authority = type === "subject" || type === "location" ? resolveAuthority(store, type, value) : null;
+  if (authority && "error" in authority) return authority.error;
+  const seedRecord = authority?.record;
+  const isSeedRecord = (r: LinkedRef): boolean => (r.o_id != null ? r.o_id === seedRecord!.o_id : equalsCI(r.label, seedRecord!.name));
   const seedPerson = personSeeds[0];
   const matchesPerson = (name: string, oId: number | null = null): boolean =>
     !seedPerson ? personMatches(name, value)
       : oId != null && seedPerson.omeka_id != null ? oId === seedPerson.omeka_id
         : samePerson(name, seedPerson.label);
-  const matchesPlace = type === "location" ? placeMatcher(store, value, "any") : () => false;
-  const matchesSubject = (s: LinkedRef) => containsCI(s.label, value);
+  const matchesPlace = type !== "location" ? () => false
+    : seedRecord ? (ref: LinkedRef) => store.placeChainRefs(ref).some(isSeedRecord)
+      : placeMatcher(store, value, "any");
+  const matchesSubject = seedRecord ? isSeedRecord : (s: LinkedRef) => containsCI(s.label, value);
 
   const matches = (it: ResearchItemRec): boolean => {
     switch (type) {
@@ -200,10 +251,12 @@ function relatedByEntity(store: DataStore, type: "subject" | "location" | "perso
 
   const candidates = type === "person" ? personSeeds
     : type === "project" ? resolveEntities(store, `project:${project!.o_id}`, "project")
-      : resolveEntities(store, value, type);
+      : seedRecord ? seedEntity(store, type, seedRecord.o_id)
+        : resolveEntities(store, value, type);
   const sampleCap = Math.min(limit, SAMPLE_CAP);
   const empty = !seed.length && !matchedPubs.length && !matchedChronicles.length && guidanceEnabled()
-    ? { hint: type === "subject" ? `No subject heading contains '${value}'. Check the spelling, or browse headings with list_subjects.`
+    ? { hint: seedRecord ? `No record is linked to '${seedRecord.name}' (${type}:${seedRecord.o_id}).`
+      : type === "subject" ? `No subject heading contains '${value}'. Check the spelling, or browse headings with list_subjects.`
       : type === "location" ? `No place matches '${value}'. Check the spelling, or browse places with list_locations.`
         : type === "person" ? `No record credits '${value}'. Check the name with search_persons.`
           : "This project has no research items." }

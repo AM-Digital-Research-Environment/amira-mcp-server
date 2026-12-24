@@ -9,11 +9,11 @@ export const MATCHING: Record<EntityType, string> = {
   subject:
     "Items whose subject label CONTAINS the value (substring, case-insensitive; subjects include the former free-form tags). " +
     "This is why matched_items can exceed an exact-heading count — and differ from list_subjects, which lists distinct headings, not items. " +
-    "matched_values names the headings pooled.",
+    "matched_values names the headings pooled. A subject:<id> matches that one heading.",
   location:
     "Items whose place matches the value exactly (or by a common alias) at ANY level of the city→country hierarchy, so 'Nigeria' " +
     "also matches Lagos items but 'Niger' does not match Nigeria. An unknown name falls back to word prefixes ('Ibad' → Ibadan). " +
-    "matched_values names the places pooled.",
+    "matched_values names the places pooled. A location:<id> matches that place and all it contains.",
   person:
     "Items crediting one person: the authority record the value resolves to (a name in either order, accent-insensitive, " +
     "e.g. 'Ulli Beier' = 'Beier, Ulli', or person:<id>). A value matching several people is refused with their ids.",

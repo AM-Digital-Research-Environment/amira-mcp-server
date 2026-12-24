@@ -5,6 +5,14 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+- **`find_related` takes the ids of subjects and places.** `subject:2456` and
+  `location:1908`, as `resolve_entity` returns them, were compared with the
+  labels as text and matched nothing. A subject id now matches that one heading
+  (also a place or person used as a heading), a place id that place and all it
+  contains, and an unknown id is an error. Names match as before.
+
 ## 1.50.0 — 2026-12-22
 
 - **Recorded name variants resolve.** `resolve_entity`, `find_related` with

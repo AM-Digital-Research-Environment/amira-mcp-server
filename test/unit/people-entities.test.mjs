@@ -161,6 +161,47 @@ test("a subject pivot says which headings it pooled, and an unknown one says it 
   assert.match(none.hint, /No subject heading contains 'Zzyzx'/);
 });
 
+test("a subject or place pivot takes the id resolve_entity returns", async () => {
+  const counts = ({ matched_items, matched_publications, matched_chronicles, amira_url }) =>
+    ({ matched_items, matched_publications, matched_chronicles, amira_url });
+  for (const [entity_type, name, id] of [["subject", "Architecture", 600], ["location", "Lagos", 901], ["location", "Nigeria", 900]]) {
+    const { results } = await call("resolve_entity", { query: name, type: entity_type });
+    assert.equal(results[0].id, `${entity_type}:${id}`);
+    const byName = await call("find_related", { entity_type, value: name });
+    assert.ok(byName.matched_items > 0);
+    for (const value of [`${entity_type}:${id}`, ` ${entity_type}:${id} `, String(id)]) {
+      const byId = await call("find_related", { entity_type, value });
+      assert.deepEqual(counts(byId), counts(byName), value);
+      assert.deepEqual(byId.matched_values, byName.matched_values, value);
+      assert.equal(byId.hint, undefined);
+    }
+  }
+  // A place holds what lies in it; the reverse is not true.
+  const matched = async (value) => (await call("find_related", { entity_type: "location", value })).matched_items;
+  assert.ok(await matched("location:900") > await matched("location:901"));
+  // An id is one heading, never the others that contain its label, and never its own neighbour.
+  const islam = await call("find_related", { entity_type: "subject", value: "subject:601" });
+  assert.deepEqual(islam.matched_values.map((v) => v.name), ["Islam"]);
+  assert.ok(!islam.related_subjects.some((r) => r.omeka_id === 601));
+});
+
+test("a subject pivot takes the id of a place used as a heading", async () => {
+  // Item 561 has the place Lagos as a subject; the subject authorities do not hold it.
+  const rel = await call("find_related", { entity_type: "subject", value: "subject:901" });
+  assert.deepEqual([rel.matched_items, rel.amira_url], [1, lib.itemUrl(901)]);
+  assert.deepEqual(rel.matched_values.map((v) => v.name), ["Lagos"]);
+  assert.deepEqual(rel.seed_candidates.map((e) => e.id), ["location:901"]);
+});
+
+test("an unknown subject or place id is an error, not an empty result", async () => {
+  for (const [entity_type, value, tool] of [["subject", "subject:99999", "list_subjects"], ["location", "place:99999", "list_locations"]]) {
+    const error = await errorOf("find_related", { entity_type, value });
+    assert.deepEqual([error.code, error.suggested_tool], ["not_found", tool]);
+  }
+  // A bare number that names no record stays a text search.
+  assert.equal((await call("find_related", { entity_type: "subject", value: "99999" })).matched_items, 0);
+});
+
 // --- 7 and 8: descriptions and sample caps ---------------------------------------
 
 test("find_related describes the research_item value as an id and its fixed sample caps", async () => {
