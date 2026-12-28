@@ -5,7 +5,7 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
-## Unreleased
+## 1.51.0 — 2026-12-28
 
 - **`find_related` takes the ids of subjects and places.** `subject:2456` and
   `location:1908`, as `resolve_entity` returns them, were compared with the
@@ -51,6 +51,35 @@ force and what comes next.
   documented, and two in five have media files.
 - **`hono` 4.13.28**, for an advisory on its AWS Lambda adapters
   (GHSA-fchq-xxfc-3c5m), which this server does not use.
+- **Curator MCP Apps selections keep private markers.** Selection sharing,
+  "Ask about this selection" and `get-screenshot` now retain `visibility` and
+  `admin_url` on private records and adjust their citation notes accordingly.
+- **Organisation profiles and `DataStore` name lookups stay isolated by id and
+  prefer public authorities.** Linked project, affiliation, item-credit and
+  publication matches follow `o_id`, retired private duplicates no longer enter
+  `list_cluster_partners`, public organisation homonyms return
+  `ambiguous_entity`, and private duplicates no longer shadow public records in
+  `alt_names`, subject, location or section indexes.
+- **Recorded `alt_names` reach unlinked credits.** `get_person` and
+  `find_related` match unlinked credits against a person's recorded variants,
+  and `resolve_entity` ranks authority variants ahead of unlinked literal nodes.
+- **Publication exports honour exposure levels and thesis institutions.** RIS,
+  CSL-JSON and CSV/JSONL exports now gate language fields under
+  `allowStructured()`, CSL-JSON theses fall back to
+  `degree_granting_institutions` for `publisher` without emitting
+  `container-title`, and `fetch` renders all multilingual publication abstracts.
+- **MCP Apps state, map capture and `related` table fixes.** Graph table edge
+  clicks and host-delivered `edge_id` pages stay in sync with shared context,
+  map/graph replay preserves `localStorage` and falls back to payload
+  `snapshot_id` without `_meta`, zoomed map PNG captures keep
+  `vector-effect: non-scaling-stroke`, map edge drags clean up on window
+  release, and the `related` table shows total `count` and all six corpora.
+- **Stricter filters and refresh signatures.** `search_chronicles`'s `place`
+  filter uses exact authority matching ("Niger" no longer matches "Nigeria"),
+  `get_fulltext_map` (`words` + `group`), `get_semantic_map` (overview `types`)
+  and invalid `project_id` filters return `invalid_argument`, editors of
+  large-author volumes keep their co-editors, and `snapshotSignature` hashes
+  `manifest.siteUrl` so DRE Site URLs moves refresh `data-latest`.
 
 ## 1.50.0 — 2026-12-22
 
