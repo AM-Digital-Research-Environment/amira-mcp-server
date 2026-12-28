@@ -103,9 +103,12 @@ function itemRow(store: DataStore, it: ResearchItemRec): Record<string, unknown>
 function publicationRow(p: PublicationRec): Record<string, unknown> {
   return {
     omeka_id: p.o_id, title: p.title, type: p.type, year: p.year, date: p.date,
-    ...(allowStructured() ? { authors: refLabels(p.authors), editors: refLabels(p.editors), venue: p.venue, subjects: refLabels(p.subjects) } : {}),
+    ...(allowStructured() ? {
+      authors: refLabels(p.authors), editors: refLabels(p.editors), venue: p.venue, subjects: refLabels(p.subjects),
+      languages: languagesOf(p),
+    } : {}),
     volume: p.volume, issue: p.issue, pages: p.pages, publisher: p.publisher, doi: p.doi, isbn: p.isbn, issn: p.issn,
-    languages: languagesOf(p), has_fulltext: !!p.fulltext,
+    has_fulltext: !!p.fulltext,
     ...(allowDescriptive() ? { abstract: abstractsOf(p)[0] ?? null } : {}),
     amira_url: itemUrl(p.o_id),
   };

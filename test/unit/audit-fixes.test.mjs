@@ -20,6 +20,8 @@ const fixture = buildFixture(lib.SNAPSHOT_SCHEMA_VERSION);
 const d = fixture.data;
 d.publications.push({
   ...structuredClone(d.publications[1]), o_id: 512, pub_id: "eref-512", title: "Namesake Fixture",
+  abstract: "Primary English abstract.",
+  abstracts: [{ text: "Primary English abstract.", lang: "en" }, { text: "Résumé français avec quincaillerie.", lang: "fr" }],
   authors: [{ label: "Fendler, Ute", o_id: 102 }, { label: "Beier, Ulli", o_id: null }],
   venue: "University of Bayreuth African Studies Working Papers",
   venue_ref: { label: "University of Bayreuth African Studies Working Papers", o_id: 45032 },
@@ -77,6 +79,16 @@ test("get_publication keeps its languages with the other structured fields (#54)
     assert.equal(p.authors, undefined);
     assert.equal(p.language, undefined);
     assert.equal(p.languages, undefined);
+    const ris = await call("get_publication", { id: 510, citation_format: "ris" });
+    assert.doesNotMatch(ris.ris, /^LA {2}- /m, "RIS omits language below structured");
+    const csl = await call("get_publication", { id: 510, citation_format: "csl-json" });
+    assert.equal(csl.csl_json.language, undefined, "CSL-JSON omits language below structured");
+    const exported = await call("search_publications", { export: "csv" });
+    const csv = (await conn.client.readResource({ uri: exported.export.uri })).contents[0].text;
+    assert.doesNotMatch(csv.split("\n")[0], /\blanguages\b/, "CSV export omits languages below structured");
+    const jsonlExport = await call("search_publications", { export: "jsonl" });
+    const firstRow = JSON.parse((await conn.client.readResource({ uri: jsonlExport.export.uri })).contents[0].text.split("\n")[0]);
+    assert.equal(firstRow.languages, undefined, "JSONL export omits languages below structured");
   } finally { delete process.env.AMIRA_EXPOSURE; }
 });
 
@@ -111,6 +123,22 @@ test("a detail tool's other errors keep their code through amira://record (#56)"
   const refused = lib.recordError("amira://record/video/1", body("exposure_restricted", "Not at this level."), "No video with id 1.");
   assert.equal(refused.code, -32600);
   assert.equal(lib.recordError("amira://record/video/1", "not json", "No video with id 1.").code, -32602);
+});
+
+test("search_research_items rejects project_id: 0 upfront and fetch renders multilingual publication abstracts", async () => {
+  const rejected = await conn.raw("search_research_items", { project_id: 0, export: "csv" });
+  assert.equal(rejected.isError, true);
+
+  const openai = await connectInMemory(lib, { openai: true }, { name: "audit-fixes-openai" });
+  try {
+    const found = await openai.call("search", { query: "quincaillerie" });
+    assert.ok(found.results.some((r) => r.id === "pub:512"));
+    const fetched = await openai.call("fetch", { id: "pub:512" });
+    assert.match(fetched.text, /Primary English abstract\./);
+    assert.match(fetched.text, /Résumé français avec quincaillerie\./);
+  } finally {
+    await openai.close();
+  }
 });
 
 test("a tool profile registers only the prompts whose tools it serves (#56)", async () => {

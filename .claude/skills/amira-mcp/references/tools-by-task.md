@@ -20,8 +20,7 @@ text (rows say `matched_in: "restricted_fulltext"`), and `search_chronicles` a p
 (`item:`) ids there and searches the private full text of research items and publications and the
 private text of chronicles: such passages say `matched_in` (`"restricted_fulltext"` /
 `"restricted_text"`), their offsets index the private text, and `restricted_match_note` marks their
-`text` as private even on a public record. Private podcast and video transcripts are reported by
-length only and not searched.
+`text` as private even on a public record.
 
 ## Scoping
 

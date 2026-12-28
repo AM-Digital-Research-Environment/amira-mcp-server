@@ -47,6 +47,7 @@ import {
 } from "./_shared.js";
 import { itemUrl } from "../urls.js";
 import { publicationCitation } from "../publicationCitation.js";
+import { abstractsOf } from "../publicationQuery.js";
 import { accessContact } from "../accessContact.js";
 import { itemCitation } from "../collections.js";
 import type { Contributor } from "../types.js";
@@ -192,6 +193,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
     const cite = [p.volume && `Vol. ${p.volume}`, p.issue && `No. ${p.issue}`, p.pages && `pp. ${p.pages}`]
       .filter(Boolean)
       .join(", ");
+    const abstracts = abstractsOf(p);
     const { body, truncated, meta: fw } = docBody(
       [
         `Title: ${p.title}`,
@@ -205,7 +207,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
         p.publisher ? `Publisher: ${p.publisher}` : null,
         p.doi ? `DOI: ${p.doi}` : null,
         p.status ? `Status: ${p.status}` : null,
-        desc && p.abstract ? `\nAbstract:\n${p.abstract}` : null,
+        desc && abstracts.length ? `\nAbstract:\n${abstracts.join("\n\n")}` : null,
       ],
       opts.maxChars,
       {

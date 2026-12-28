@@ -1,7 +1,7 @@
 # Working with the cluster bibliography
 
 The bibliography is harvested from ERef and EPub Bayreuth and published in
-[Omeka item set 29918](https://data.africamultiple.uni-bayreuth.de/s/amira/item-set/29918).
+[Omeka item set 29918](https://data.africamultiple.uni-bayreuth.de/amira/item-set/29918).
 The harvest takes works from 2019 on that are filed under the Cluster, in its
 repository division or under the EXC 2052 grant, plus a few curated records. A
 Bayreuth researcher's other publications are therefore absent, and `get_person`
@@ -79,7 +79,7 @@ corpora; its matching semantics differ.
 Pass the returned Omeka `id` to `get_publication`. Every retained ERef/EPub
 identifier also resolves to the record, including secondary identities from
 deduplication. For example, the aliases `eref-95983` and `epub-9405` resolve to
-[the same AMIRA record](https://data.africamultiple.uni-bayreuth.de/s/amira/item/29919)
+[the same AMIRA record](https://data.africamultiple.uni-bayreuth.de/amira/item/29919)
 in the September snapshot. These aliases are lookup keys; cite the public page.
 
 Detail includes `identifiers`, `series` (separate from the containing `venue`),

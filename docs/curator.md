@@ -174,8 +174,6 @@ applied to every tool and resource, so no tool can forget it:
   that a private text or value is not on the public site. Curators hold the
   data already, so the notes put no limit on reading, quoting or using private
   text: whether a passage leaves their hands is the curator's decision.
-- **App views** (map, graph, bibliography, …) show a private record's title
-  as plain text marked "(private)", never as a link.
 
 ## Configuration
 

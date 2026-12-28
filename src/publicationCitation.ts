@@ -170,6 +170,7 @@ function publicationRis(p: PublicationRec): string {
     add("T3", seriesTitle(p));
     add("CY", p.places_of_publication.map((r) => r.label).join("; "));
     for (const ref of p.subjects) add("KW", ref.label);
+    add("LA", p.language);
   }
   add("VL", p.volume);
   add("IS", p.issue);
@@ -180,7 +181,6 @@ function publicationRis(p: PublicationRec): string {
   add("PB", p.publisher);
   add("DO", bareDoi(p.doi));
   add("SN", p.isbn ?? p.issn);
-  add("LA", p.language);
   add("UR", publicationUrl(p));
   add("N1", publicationNote(p));
   lines.push("ER  - ");
@@ -212,12 +212,16 @@ function publicationCsl(p: PublicationRec): Record<string, unknown> {
     if (p.editors.length) out.editor = p.editors.map((r) => cslName(r.label));
     if (VENUE_IS_JOURNAL.has(p.type) || VENUE_IS_BOOKTITLE.has(p.type)) add("container-title", p.venue);
     add("collection-title", seriesTitle(p));
-    // A thesis's venue is its institution (CSL publisher); otherwise the container.
+    // A thesis's venue or degree-granting institution is its CSL publisher, never a container-title.
     const venue = extraVenue(p);
-    if (venue && out.type === "thesis" && !p.publisher) add("publisher", venue);
-    else add("container-title", venue);
+    if (out.type === "thesis") {
+      if (!p.publisher) add("publisher", venue ?? p.degree_granting_institutions?.map((r) => r.label).join("; "));
+    } else {
+      add("container-title", venue);
+    }
     add("publisher-place", p.places_of_publication.map((r) => r.label).join("; "));
     add("keyword", p.subjects.map((r) => r.label).join("; "));
+    add("language", p.language);
   }
   add("publisher", p.publisher);
   if (seriesNumbered(p)) add("collection-number", p.volume);
@@ -228,7 +232,6 @@ function publicationCsl(p: PublicationRec): Record<string, unknown> {
   add("DOI", bareDoi(p.doi));
   add("ISBN", p.isbn);
   add("ISSN", p.issn);
-  add("language", p.language);
   return out;
 }
 

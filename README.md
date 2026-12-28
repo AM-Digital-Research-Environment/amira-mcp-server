@@ -39,7 +39,7 @@ interface, clients can move across records and the places, languages, and
 subjects that connect them.
 
 Every record carries an **`amira_url`** — its public page on the Omeka S site
-(`…/s/amira/item/<id>`) — so findings can be **cited as links** back to the source.
+(`…/amira/item/<id>`) — so findings can be **cited as links** back to the source.
 AMIRA focuses on the Cluster's research data. For news, events, and general
 information about the Africa Multiple Cluster of Excellence, visit
 [africamultiple.uni-bayreuth.de](https://www.africamultiple.uni-bayreuth.de/).
@@ -528,7 +528,7 @@ credentials):
   users install. A separate container job builds an offline fixture image,
   checks health and fails on any fixable high or critical vulnerability Trivy
   finds in it. Windows CI also packs a fixture extension and checks its file
-  list. A non-blocking job runs the official MCP conformance suite against the
+  list. A gating job runs the official MCP conformance suite against the
   HTTP server. Actions are pinned to commit SHAs; every job has a timeout.
 
 - **Release** (`.github/workflows/release.yml`) — on a pushed `v*` tag: refuses a
@@ -864,7 +864,7 @@ this repository** button will render BibTeX and APA for you.
 ```
 
 Cite the **data** separately from the software: individual records are citable
-by their `amira_url` (`https://data.africamultiple.uni-bayreuth.de/s/amira/item/<id>`),
+by their `amira_url` (`https://data.africamultiple.uni-bayreuth.de/amira/item/<id>`),
 which is what every tool result returns for exactly this reason.
 
 ## Credits and funding

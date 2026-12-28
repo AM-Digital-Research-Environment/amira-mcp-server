@@ -83,6 +83,9 @@ export function registerSemanticMapTools(server: Server, tools: ToolMap): void {
     if (args.group !== undefined && args.id !== undefined) {
       return errorResult("invalid_argument", "Pass `group` or `id`, not both.");
     }
+    if (args.group === undefined && args.id === undefined && args.types) {
+      return errorResult("invalid_argument", "`types` applies with `group` or `id`, not to the overview.");
+    }
     const offset = capOffset(args.offset);
     const note = guidanceEnabled() ? { note: NOTE } : {};
 

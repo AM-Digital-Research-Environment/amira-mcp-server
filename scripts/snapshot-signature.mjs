@@ -16,10 +16,10 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * sha256 over the code version, the snapshot's data, and the corpus-vector
- * build and full-text map it serves. `out` is what loadSnapshot returns; the fetch time and the
- * rest of the manifest are left out on purpose, so a re-crawl of unchanged
- * data keeps its signature.
+ * sha256 over the code version, the snapshot's data, the published site URL,
+ * and the corpus-vector build and full-text map it serves. `out` is what
+ * loadSnapshot returns; the fetch time and the rest of the manifest are left
+ * out on purpose, so a re-crawl of unchanged data keeps its signature.
  */
 export function snapshotSignature(version, out) {
   return createHash("sha256")
@@ -30,6 +30,8 @@ export function snapshotSignature(version, out) {
     // So does the full-text map: a run during a GitHub outage published a
     // bundle without it, and later runs, signing the same data, never put it back.
     .update(JSON.stringify(out.fulltext?.source ?? null))
+    // And a DRE Site URLs hostname/path change rewrites every amira_url.
+    .update(JSON.stringify(out.manifest?.siteUrl ?? null))
     .digest("hex");
 }
 

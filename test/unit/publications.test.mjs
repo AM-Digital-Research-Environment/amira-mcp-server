@@ -123,6 +123,18 @@ test("exports keep thesis qualifications, unknown types and date uncertainty", (
     assert.equal(csl.genre, type);
     assert.match(publicationCitation({ ...p, type }, "ris").export, /^TY {2}- THES/);
   }
+  const thesisWithDgg = publicationCitation({
+    ...p, type: "doctoral_thesis", publisher: null, venue: null,
+    degree_granting_institutions: [{ label: "University of Bayreuth", o_id: 200 }],
+  }, "csl-json").export;
+  assert.equal(thesisWithDgg.publisher, "University of Bayreuth");
+  assert.equal(thesisWithDgg["container-title"], undefined);
+  const thesisWithBoth = publicationCitation({
+    ...p, type: "doctoral_thesis", publisher: "Bayreuth Press", venue: "Faculty of Cultural Studies",
+    degree_granting_institutions: [{ label: "University of Bayreuth", o_id: 200 }],
+  }, "csl-json").export;
+  assert.equal(thesisWithBoth.publisher, "Bayreuth Press");
+  assert.equal(thesisWithBoth["container-title"], undefined);
   assert.equal(publicationCitation({ ...p, type: "unknown" }, "csl-json").export.type, "document");
   assert.equal(publicationCitation({ ...p, date: null, year: null }, "csl-json").export.issued, undefined);
   for (const date of ["2024-13-01", "2024-02-30", "2025-01-01"]) {

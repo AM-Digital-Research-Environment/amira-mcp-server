@@ -46,6 +46,9 @@ export function registerFulltextTools(server: Server, tools: ToolMap): void {
       if (args.year_from !== undefined && args.year_to !== undefined && args.year_from > args.year_to) {
         return errorResult("invalid_range", INVALID_YEAR_RANGE);
       }
+      if (args.words && args.group !== undefined) {
+        return errorResult("invalid_argument", "Pass `words` or `group`, not both.");
+      }
       const yearsGiven = args.year_from !== undefined || args.year_to !== undefined;
       if (yearsGiven && !args.words && args.group === undefined) {
         return errorResult("invalid_argument", "`year_from` / `year_to` apply with `words` (yearly rates) or `group` (its articles), not to the overview.");
