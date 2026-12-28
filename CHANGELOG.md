@@ -12,6 +12,9 @@ force and what comes next.
   labels as text and matched nothing. A subject id now matches that one heading
   (also a place or person used as a heading), a place id that place and all it
   contains, and an unknown id is an error. Names match as before.
+- **Quoted phrases match across a line break.** Full texts break lines inside
+  phrases, so "oral history" missed "oral" at the end of one line and "history"
+  at the start of the next. Every earlier match remains.
 - **`hono` 4.13.28**, for an advisory on its AWS Lambda adapters
   (GHSA-fchq-xxfc-3c5m), which this server does not use.
 
