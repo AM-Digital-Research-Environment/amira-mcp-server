@@ -91,7 +91,7 @@ test("fetch: projects and research sections", async () => {
       id, title: "Fixture Art Worlds", url: url(300),
       text: ["Project: Fixture Art Worlds", `AMIRA record: ${url(300)}`, "University: University of Bayreuth",
         "Research sections: Arts & Aesthetics", "Principal investigators: Beier, Ulli", "Members: Fendler, Ute",
-        "Funded by: University of Bayreuth", "Dates: 2019-06-01 – 2022-05-31", "Digitised items: 2",
+        "Funded by: University of Bayreuth", "Dates: 2019-06-01 – 2022-05-31", "Research items: 2",
         "\nDescription:\nA fixture project about art worlds."].join("\n"),
       metadata: { kind: "project", omeka_id: 300, amira_url: url(300), university: "University of Bayreuth",
         research_sections: ["Arts & Aesthetics"], item_count: 2 },

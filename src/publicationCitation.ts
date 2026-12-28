@@ -1,4 +1,4 @@
-// Publication exports share name escaping with archival citations. Structured
+// Publication exports share name escaping with research-item citations. Structured
 // names and venues respect the same exposure policy as the detail JSON.
 import type { PublicationRec } from "./types.js";
 import { allowStructured } from "./exposure.js";

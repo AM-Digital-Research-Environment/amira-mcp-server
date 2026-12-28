@@ -4,7 +4,7 @@ description: |
   Research workflow, citation rules (amira_url) and coverage caveats for the AMIRA MCP server
   (amira-mcp-server) — the Africa Multiple Cluster of Excellence research data on Omeka S
   (data.africamultiple.uni-bayreuth.de). Use when querying or synthesising AMIRA research items
-  (archival artefacts, images, audio, maps), projects, research sections (AM 1.0 / AM 2.0), people,
+  (texts, images, audio, films, manuscripts), projects, research sections (AM 1.0 / AM 2.0), people,
   institutions, groups, the cluster bibliography (with open-access PDF full text and BibTeX/RIS/CSL-JSON
   exports), journals, podcasts, YouTube transcripts, Cluster Chronicles (writer-in-residence essays,
   poems, photos), the ILAM African Music full-text map, entity graphs, or semantic similarity.
@@ -48,7 +48,7 @@ collections such as ILAM / *African Music* at Rhodes and Bayreuth Global / Bayre
 **Research sections** were redefined between funding phases — read the live list with
 `list_research_sections` rather than hardcoding:
 - **AM 1.0 (2019–2025):** Affiliations, Arts & Aesthetics, Knowledges, Learning, Mobilities,
-  Moralities (nearly all projects and all digitised items so far).
+  Moralities (nearly all projects and all research items so far).
 - **AM 2.0 (2026–2032):** Accumulation, Digitalities, Ecologies, In/securities, Re:membering,
   Translating (a first few projects, no items yet — empty item results are expected).
 - **External:** synthetic grouping for outside collections.
@@ -79,7 +79,7 @@ only calls that depend on an earlier id or resolution.
 ### 1 — Scope
 Call `get_collection_overview` once for counts across every corpus, text/transcript coverage,
 breakdowns, content date range and `data_snapshot`. Many projects are registry entries without
-digitised items (`item_count` separates them). In MCP Apps hosts it also renders a dashboard —
+research items (`item_count` separates them). In MCP Apps hosts it also renders a dashboard —
 always read numbers from the JSON payload.
 
 ### 2 — Search

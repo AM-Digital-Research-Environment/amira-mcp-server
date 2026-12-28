@@ -48,7 +48,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
     "search_research_items",
     {
       title: "Search research items",
-      description: "Search digitised archival research items (artefacts, photos, audio, texts, maps). AND filters; empty hits suggest relaxations. export links all matches as a file.",
+      description: "Search the projects' research items (texts, images, film, audio): mostly metadata, some with media. AND filters; empty hits suggest relaxations. export links all matches as a file.",
       annotations: READ_ONLY,
       inputSchema: schemaOnce("search_research_items:in", () => z.strictObject({
         keyword: textParam().optional()
@@ -72,7 +72,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
           .describe("ILAM African Music articles whose full text names this country 3+ times"),
         year_from: z.number().int().min(0).max(2200).optional().describe("Keep items whose content dates overlap from this year"),
         year_to: z.number().int().min(0).max(2200).optional().describe("Keep items whose content dates overlap up to this year"),
-        has_media: z.boolean().optional().describe("true: only items with digitised files"),
+        has_media: z.boolean().optional().describe("true: only items with media files"),
         added_since: isoDate.optional().describe("Added to AMIRA on or after this ISO date"),
         modified_since: isoDate.optional().describe("Changed on or after this ISO date"),
         export: z.enum(EXPORT_FORMATS.research_items).optional().describe("Return a file link instead of rows"),

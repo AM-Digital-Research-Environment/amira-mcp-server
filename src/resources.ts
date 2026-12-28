@@ -216,7 +216,7 @@ function datasetDescription(store: DataStore): Record<string, unknown> {
     "@type": "Dataset",
     name: "AMIRA — Africa Multiple Interactive Research Atlas: research data of the Africa Multiple Cluster of Excellence",
     description:
-      "Metadata for the digitised research items, projects, research sections, people, institutions, publications, " +
+      "Metadata for the research items, projects, research sections, people, institutions, publications, " +
       "journals, podcasts, videos and Cluster Chronicles works of the Africa Multiple Cluster of Excellence at the University of Bayreuth, as published " +
       (config.access === "curator"
         ? "in its Omeka S instance, public and private records together, as AMIRA curators see them. "

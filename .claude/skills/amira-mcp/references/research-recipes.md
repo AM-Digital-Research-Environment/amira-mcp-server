@@ -26,7 +26,7 @@ For *"Survey what AMIRA holds / write a literature review on X [optional years]"
    prioritise works with `has_fulltext: true`.
 4. `get_text_passages` on the most relevant open-access `publication:ID` records to quote verbatim
    evidence.
-5. `search_research_items` and `find_related` (`entity_type: "subject"`) for archival holdings and
+5. `search_research_items` and `find_related` (`entity_type: "subject"`) for research items and
    connected projects.
 6. Group findings by theme and period, name key authors and projects, and note open questions and
    bibliography coverage gaps (post-2019 Bayreuth ERef/EPub harvests).

@@ -15,6 +15,9 @@ force and what comes next.
 - **Quoted phrases match across a line break.** Full texts break lines inside
   phrases, so "oral history" missed "oral" at the end of one line and "history"
   at the start of the next. Every earlier match remains.
+- **Research items are no longer called archival or digitised** in tool texts,
+  prompts and the skill: most are metadata about what the projects produced or
+  documented, and two in five have media files.
 - **`hono` 4.13.28**, for an advisory on its AWS Lambda adapters
   (GHSA-fchq-xxfc-3c5m), which this server does not use.
 

@@ -61,7 +61,7 @@
     },
     {
       "name": "search_research_items",
-      "description": "Search digitised research items by keyword (every word must match), subject, place, country, contributor, project, section, language, years, media and date added. Can return a CSV/JSONL export link."
+      "description": "Search research items by keyword (every word must match), subject, place, country, contributor, project, section, language, years, media and date added. Can return a CSV/JSONL export link."
     },
     {
       "name": "get_research_item",

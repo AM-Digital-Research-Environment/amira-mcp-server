@@ -313,7 +313,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
       struct && refLabels(p.members).length ? `Members: ${refLabels(p.members).join("; ")}` : null,
       struct && refLabels(p.funded_by).length ? `Funded by: ${refLabels(p.funded_by).join("; ")}` : null,
       p.date.start || p.date.end ? `Dates: ${[p.date.start, p.date.end].filter(Boolean).join(" – ")}` : null,
-      itemCount ? `Digitised items: ${itemCount}` : null,
+      itemCount ? `Research items: ${itemCount}` : null,
       desc && p.description ? `\nDescription:\n${p.description}` : null,
     );
     const { text: body, truncated } = capText(text, opts.maxChars);

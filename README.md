@@ -26,15 +26,17 @@ Bayreuth holds the metadata layer that points to it. Research data becomes
 findable without being relocated. High-quality metadata makes researchers' data
 more discoverable and their work more visible to a wider community of peers.
 
-This server exposes AMIRA's **projects**, thematic **research sections**, ~4,000
-digitised **research items**, **people**, **institutions**, **groups**,
-**collections**, the cluster **bibliography with searchable full text** (extracted
-from the open-access PDFs) and its **journals**, **podcast episodes with
-transcripts**, the cluster's **YouTube videos with searchable transcripts**, and
-the **Cluster Chronicles**, its writer-in-residence works (essays and poems with
-their full text, photographs, events) — as 38 core tools an LLM can query, five research-workflow prompts, and resources
-for citable records and bulk exports. From one MCP interface, clients can move
-across records and the places, languages, and subjects that connect them.
+This server exposes AMIRA's **projects**, thematic **research sections**, the
+projects' ~4,000 **research items** (mostly metadata, some with media files),
+**people**, **institutions**, **groups**, **collections**, the cluster
+**bibliography with searchable full text** (extracted from the open-access PDFs)
+and its **journals**, **podcast episodes with transcripts**, the cluster's
+**YouTube videos with searchable transcripts**, and the **Cluster Chronicles**,
+its writer-in-residence works (essays and poems with their full text,
+photographs, events) — as 38 core tools an LLM can query, five research-workflow
+prompts, and resources for citable records and bulk exports. From one MCP
+interface, clients can move across records and the places, languages, and
+subjects that connect them.
 
 Every record carries an **`amira_url`** — its public page on the Omeka S site
 (`…/s/amira/item/<id>`) — so findings can be **cited as links** back to the source.

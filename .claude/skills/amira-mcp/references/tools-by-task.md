@@ -29,13 +29,13 @@ length only and not searched.
 | --- | --- | --- |
 | Understand the whole collection | `get_collection_overview` | No args. Counts (incl. podcasts/videos), breakdowns, content date range, snapshot freshness. Call first. |
 
-## Research items (the ~4,000 digitised artefacts)
+## Research items (~4,000, produced or documented by the projects)
 
 | Task | Tool | Key params |
 | --- | --- | --- |
 | Find items about a subject | `search_research_items` | `subject` (e.g. "Islam", "Architecture") — tags are merged into subjects |
 | Find items from a place | `search_research_items` | `location` — any level, a country OR a city (hierarchy-aware: "Nigeria" includes Lagos items); or `country` for the country level, exact name or alias ("Côte d'Ivoire" = "Ivory Coast"; "Niger" ≠ Nigeria) |
-| Find digitised items | `search_research_items` | `has_media=true`; summaries show `has_media` and `media_types` |
+| Find items with media files | `search_research_items` | `has_media=true`; summaries show `has_media` and `media_types` |
 | What's new | `search_research_items` | `added_since` / `modified_since` (ISO date) — record timestamps in AMIRA, not content dates |
 | Hand over a whole result set | `search_research_items` | `export=csv` or `jsonl` → a `resource_link` to read with `resources/read` |
 | Find items by a contributor | `search_research_items` | `contributor` (either name order) |
@@ -56,7 +56,7 @@ Filters are AND-combined and all optional. Default `limit` 20 (max 100).
 | Find projects | `search_projects` | `keyword`, `university`, `research_section`, `principal_investigator`, `member` (either name order), `institution` (funder) |
 | Full project detail | `get_project` | Omeka `id` (e.g. `37700`) or `project:37700` — item breakdown, items with media, top subjects, ten sample items |
 
-`item_count` distinguishes projects with digitised items from registry-only entries.
+`item_count` distinguishes projects with research items from registry-only entries.
 
 ## Research sections
 
