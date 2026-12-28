@@ -120,9 +120,11 @@ test("project: temporal interval splits, university from dre:id prefix", () => {
     "dre:id": [lit("UBT_ArtWorld2019")],
     "dcterms:temporal": [interval("2019-06-01/2022-05-31")],
     "dcterms:creator": [res(5, "Vierke, Ulf")],
+    "dcterms:mediator": [res(6, "Fendler, Ute")],
     "dcterms:isPartOf": [res(20, "Arts & Aesthetics")],
     "frapo:isFundedBy": [res(99, "University of Bayreuth")],
   });
+  assert.deepEqual(out.access_contacts, [{ label: "Fendler, Ute", o_id: 6 }]);
   assert.equal(out.university, "ubt");
   assert.deepEqual(out.date, { start: "2019-06-01", end: "2022-05-31" });
   assert.deepEqual(out.pis.map((p) => p.label), ["Vierke, Ulf"]);

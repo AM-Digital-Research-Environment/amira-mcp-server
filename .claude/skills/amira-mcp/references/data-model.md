@@ -29,6 +29,7 @@ The central artefact (image, text, audio, moving image, …). Returned in full b
 | `formats[]` / `physical_notes[]` | Genre/format descriptors (linked authority) and free-text physical notes. |
 | `description`, `abstract`, `table_of_contents` | Free text (truncated at 25,000 chars). |
 | `sponsors[]`, `access_rights[]`, `license` | Funding and rights statements. |
+| `access_contact` | Who to ask for the material: `ask[]` (name, role, `amira_url`) and a `note`. Never send anyone to the institution in `provenance[]` instead: it keeps the material but does not answer requests. |
 | `provenance[]` | Holding institution(s) `{ name, amira_url }` — linked when the institution has its own record. |
 | `identifiers[]` | `{ value, type }` — e.g. "Locally defined identifier", "Publisher, distributor, or vendor stock number". |
 | `doi`, `external_urls[]`, `collection_url`, `rdspace_handle` | External links and repository handles. |

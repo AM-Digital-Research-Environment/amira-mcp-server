@@ -258,6 +258,8 @@ test("search rows and fetch documents cited by url carry visibility", async () =
   const doc = await call("fetch", { id: row.id });
   assert.equal(doc.visibility, "private");
   assert.equal(doc.url, adminItem(IDS.privateItem));
+  assert.ok(doc.metadata.bibtex && doc.metadata.generated_citation, "a private record is citable, without a public address");
+  assert.equal(JSON.stringify(doc).includes(publicItem(IDS.privateItem)), false);
   const pub = await call("search", { query: "Plain Public Item" });
   assert.equal(pub.results.find((r) => r.id.endsWith(`:${IDS.plainItem}`)).visibility, "public");
 });

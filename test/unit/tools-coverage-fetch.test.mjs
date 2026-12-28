@@ -2,8 +2,10 @@
 // helpers come from test/helpers/coverage-harness.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {d, call, raw, url, errorOf, 
+import {d, call, raw, url, errorOf, ref,
 } from "../helpers/coverage-harness.mjs";
+
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k]?.length || o[k]?.note).map((k) => [k, o[k]]));
 
 // --- fetch: every record kind -------------------------------------------------------------
 
@@ -18,7 +20,9 @@ test("fetch: research items, under both id vocabularies", async () => {
     ].join("\n"),
     url: url(500),
     metadata: { kind: "research_item", omeka_id: 500, amira_url: url(500), type: "Image", date: "2013", university: "University of Bayreuth",
-      project_omeka_id: 300, subjects: ["Architecture", "Islam"], places: ["Lagos"], has_media: true },
+      project_omeka_id: 300, subjects: ["Architecture", "Islam"], places: ["Lagos"], has_media: true,
+      project_amira_url: url(300), contributors: [{ name: "Beier, Ulli", role: "Author", amira_url: url(100) }],
+      ...pick(await call("get_research_item", { id: 500 }), ["access_rights", "license", "access_contact", "generated_citation", "bibtex"]) },
   };
   for (const id of ["item:500", "research_item:500", "item:abg-fx-0500"]) {
     assert.deepEqual(await call("fetch", { id }), { id, ...expected }, id);
@@ -32,7 +36,9 @@ test("fetch: publications, with full-text opt-in and offset windowing", async ()
   const fulltext = d.publications[0].fulltext;
   const meta = { kind: "publication", omeka_id: 510, amira_url: url(510), type: "article", year: 2024, authors: ["Fendler, Ute"],
     venue: "Society", venue_amira_url: url(520), doi: "https://doi.org/10.1000/fix510", publication_url: "https://doi.org/10.1000/fix510",
-    repository_urls: ["https://epub.uni-bayreuth.de/id/eprint/510/"], has_fulltext: true };
+    repository_urls: ["https://epub.uni-bayreuth.de/id/eprint/510/"], has_fulltext: true, author_refs: [ref("Fendler, Ute", 101)],
+    access_rights: ["Open access"], license: "CC BY 4.0", license_url: "https://creativecommons.org/licenses/by/4.0/",
+    bibtex: (await call("get_publication", { id: 510 })).bibtex };
   const head = ["Title: Decolonial Architecture Futures", `AMIRA record: ${url(510)}`, "Type: article", "Authors: Fendler, Ute",
     "Venue: Society", "Year: 2024", "Vol. 61, pp. 1-10", "Publisher: Fixture Press", "DOI: https://doi.org/10.1000/fix510", "Status: Peer reviewed",
     "\nAbstract:\nOn architecture and decolonial thought."].join("\n");
@@ -53,7 +59,8 @@ test("fetch: publications, with full-text opt-in and offset windowing", async ()
   const bare = await call("fetch", { id: "pub:511", include_fulltext: true });
   assert.deepEqual(bare.metadata, { kind: "publication", omeka_id: 511, amira_url: url(511), type: "working_paper", year: 2020,
     authors: ["Beier, Ulli"], venue: "Working Papers Series", publication_url: "https://eref.uni-bayreuth.de/id/eprint/511/",
-    repository_urls: ["https://eref.uni-bayreuth.de/id/eprint/511/"], has_fulltext: false, fulltext_included: false, fulltext_length: 0 });
+    repository_urls: ["https://eref.uni-bayreuth.de/id/eprint/511/"], has_fulltext: false, fulltext_included: false, fulltext_length: 0,
+    author_refs: [ref("Beier, Ulli", 100)], bibtex: (await call("get_publication", { id: 511 })).bibtex });
   assert.doesNotMatch(bare.text, /Full text/);
 });
 
@@ -65,7 +72,8 @@ test("fetch: videos and podcasts, with transcript opt-in and windowing", async (
     `Transcript:\n${vt}`].join("\n"));
   assert.deepEqual(video.metadata, { kind: "youtube_video", omeka_id: 540, amira_url: url(540), date: "2023-11-02",
     date_status: "published", playlists: ["Lectures"], speakers: ["Beier, Ulli"], watch_url: "https://www.youtube.com/watch?v=fixture540",
-    has_transcript: true, transcript_included: true, transcript_length: vt.length, transcript_offset: 0, transcript_returned_chars: vt.length });
+    has_transcript: true, transcript_included: true, transcript_length: vt.length, transcript_offset: 0, transcript_returned_chars: vt.length,
+    speaker_refs: [ref("Beier, Ulli", 100)] });
   const noTranscript = await call("fetch", { id: "video:541", include_transcript: true });
   assert.deepEqual(noTranscript.metadata, { kind: "youtube_video", omeka_id: 541, amira_url: url(541), date: "2022-01-01",
     date_status: "published", watch_url: "https://www.youtube.com/watch?v=fixture541", has_transcript: false,
@@ -76,7 +84,8 @@ test("fetch: videos and podcasts, with transcript opt-in and windowing", async (
   assert.deepEqual(podcast.metadata, { kind: "podcast", omeka_id: 530, amira_url: url(530), series: "Cluster Conversations", episode: 1,
     date: "2021-03-01", date_status: "published", listen_url: "https://example.org/podcast/1", has_transcript: true,
     transcript_included: false, transcript_length: pt.length,
-    transcript_hint: "Set include_transcript=true to append the transcript (page long ones with transcript_offset / transcript_max_chars)." });
+    transcript_hint: "Set include_transcript=true to append the transcript (page long ones with transcript_offset / transcript_max_chars).",
+    people: [{ name: "Fendler, Ute", role: "Speaker", amira_url: url(101) }] });
   assert.match(podcast.text, /^Title: Fixture Conversations Episode 1\nAMIRA record: .+\nSeries: Cluster Conversations\nEpisode: 1\nDate: 2021-03-01\nPeople: Fendler, Ute \(Speaker\)\nListen: https:\/\/example.org\/podcast\/1\n\nDescription:\nTalking about research.\n\[Transcript omitted/);
   const window = await call("fetch", { id: "podcast:530", include_transcript: true, transcript_offset: 10, transcript_max_chars: 30 });
   assert.ok(window.text.endsWith(`\nTranscript:\n${pt.slice(10, 40)}`));
@@ -94,7 +103,9 @@ test("fetch: projects and research sections", async () => {
         "Funded by: University of Bayreuth", "Dates: 2019-06-01 – 2022-05-31", "Research items: 2",
         "\nDescription:\nA fixture project about art worlds."].join("\n"),
       metadata: { kind: "project", omeka_id: 300, amira_url: url(300), university: "University of Bayreuth",
-        research_sections: ["Arts & Aesthetics"], item_count: 2 },
+        research_sections: ["Arts & Aesthetics"], item_count: 2, research_section_refs: [ref("Arts & Aesthetics", 400)],
+        principal_investigator_refs: [ref("Beier, Ulli", 100)], member_refs: [ref("Fendler, Ute", 101)],
+        ...pick(await call("get_project", { id: 300 }), ["access_contact"]) },
     }, id);
   }
   for (const id of ["section:400", "research_section:400"]) {
@@ -102,7 +113,8 @@ test("fetch: projects and research sections", async () => {
       id, title: "Arts & Aesthetics", url: url(400),
       text: ["Research section: Arts & Aesthetics", `AMIRA record: ${url(400)}`, "Dates: 2019 – 2025",
         "Principal investigators: Beier, Ulli", "\nDescription:\nFixture section on arts."].join("\n"),
-      metadata: { kind: "research_section", omeka_id: 400, amira_url: url(400), dates: { start: "2019", end: "2025" } },
+      metadata: { kind: "research_section", omeka_id: 400, amira_url: url(400), dates: { start: "2019", end: "2025" },
+        principal_investigator_refs: [ref("Beier, Ulli", 100)] },
     }, id);
   }
   assert.match((await call("fetch", { id: "section:402" })).text, /\nSpokesperson: Kaboré, Awa\n/);

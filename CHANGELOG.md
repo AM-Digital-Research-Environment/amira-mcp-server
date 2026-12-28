@@ -33,6 +33,16 @@ force and what comes next.
 - **`get_institution` lists publications:** the newest 25 the organisation
   published, funded, wrote or granted a degree for, with its role. The profiles
   of 160 publishers and funders were empty.
+- **`fetch` says how a record may be used and cited.** Its `metadata` adds the
+  access rights, the licence, a ready citation with BibTeX, and the linked
+  people, project and sections, under the names the `get_*` tools use.
+- **`access_contact` says who to ask for the material.** `get_research_item`,
+  `get_project` and `fetch` give it by the rule of the website's "Who to ask": the
+  contact set by hand on the project (`dcterms:mediator`), else its principal
+  investigators, else the DRE. The record itself names only the institution that
+  keeps the material, which does not answer requests, and models sent people
+  there. The snapshot schema goes to 7: a server serves its older data until the
+  first crawl is done.
 - **Quoted phrases match across a line break.** Full texts break lines inside
   phrases, so "oral history" missed "oral" at the end of one line and "history"
   at the start of the next. Every earlier match remains.

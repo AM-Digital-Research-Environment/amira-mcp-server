@@ -5,6 +5,7 @@ import { z } from "zod";
 import { includeSimilarSchema, similarBlock } from "./similar.js";
 import { UNIVERSITY_LABELS } from "../data.js";
 import { callStore } from "./callStore.js";
+import { accessContact } from "../accessContact.js";
 import { allowStructured } from "../exposure.js";
 import {
   READ_ONLY,
@@ -158,6 +159,7 @@ export function registerProjectTools(server: Server, tools: ToolMap): void {
         description: p.description,
         date: p.date,
         website: p.url,
+        access_contact: accessContact(p),
         item_count: items.length,
         items_with_media: withMedia,
         items_by_resource_type: Object.fromEntries(Object.entries(byType).sort((a, b) => b[1] - a[1])),

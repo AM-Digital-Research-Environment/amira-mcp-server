@@ -337,7 +337,8 @@ get_podcast use). Publication full text works the same way
 matching get_publication), and `max_chars` caps the whole text body. The
 appended window is sized against what `max_chars` leaves after the metadata
 header, so `*_returned_chars` is exactly what landed in `text` and the next page
-starts at `offset + returned_chars` with no gap.
+starts at `offset + returned_chars` with no gap. `metadata` carries the access
+rights, the licence, a ready citation (BibTeX) and the linked people and project.
 
 ```bash
 npm run build && npm run start:http     # → http://localhost:8787/mcp

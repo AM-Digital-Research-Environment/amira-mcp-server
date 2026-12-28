@@ -9,8 +9,8 @@
   "surface": {
     "stdio": {
       "tool_count": 38,
-      "total_chars": 52297,
-      "total_tokens": 13097,
+      "total_chars": 52311,
+      "total_tokens": 13101,
       "tools": {
         "get_entity_graph": 947,
         "search_research_items": 792,
@@ -34,8 +34,8 @@
         "get_podcast": 259,
         "get_video": 255,
         "get_chronicle": 244,
+        "get_research_item": 233,
         "get_similar_items": 233,
-        "get_research_item": 229,
         "list_categories": 223,
         "get_fulltext_map": 219,
         "get_person": 207,
@@ -54,8 +54,8 @@
     },
     "http": {
       "tool_count": 40,
-      "total_chars": 55253,
-      "total_tokens": 13841,
+      "total_chars": 55319,
+      "total_tokens": 13858,
       "tools": {
         "get_entity_graph": 947,
         "search_research_items": 792,
@@ -68,7 +68,7 @@
         "get_text_passages": 511,
         "resolve_entity": 510,
         "get_snapshot_changes": 470,
-        "fetch": 421,
+        "fetch": 434,
         "find_related": 403,
         "search_chronicles": 353,
         "get_data_quality": 342,
@@ -81,8 +81,8 @@
         "get_podcast": 259,
         "get_video": 255,
         "get_chronicle": 244,
+        "get_research_item": 233,
         "get_similar_items": 233,
-        "get_research_item": 229,
         "list_categories": 223,
         "get_fulltext_map": 219,
         "get_person": 207,
@@ -410,10 +410,10 @@
       "wire_bytes": 20400
     },
     "get_research_item": {
-      "tokens": 1796,
-      "chars": 7172,
-      "text_bytes": 7183,
-      "wire_bytes": 7768
+      "tokens": 1884,
+      "chars": 7523,
+      "text_bytes": 7534,
+      "wire_bytes": 8139
     },
     "get_similar_items@max": {
       "tokens": 1225,
@@ -434,10 +434,10 @@
       "wire_bytes": 2170
     },
     "get_project": {
-      "tokens": 896,
-      "chars": 3564,
-      "text_bytes": 3584,
-      "wire_bytes": 3965
+      "tokens": 986,
+      "chars": 3924,
+      "text_bytes": 3944,
+      "wire_bytes": 4345
     },
     "get_research_section": {
       "tokens": 2947,
@@ -494,10 +494,10 @@
       "wire_bytes": 5341
     },
     "fetch@fulltext": {
-      "tokens": 6663,
-      "chars": 26465,
-      "text_bytes": 26651,
-      "wire_bytes": 53836
+      "tokens": 7261,
+      "chars": 28854,
+      "text_bytes": 29042,
+      "wire_bytes": 58760
     },
     "find_related@max": {
       "tokens": 5703,

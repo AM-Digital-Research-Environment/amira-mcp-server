@@ -31,10 +31,10 @@ import {
   type Server,
 } from "./_shared.js";
 import { iiifManifestUrl, itemUrl, itemUrlOrNull } from "../urls.js";
-import { collectionFields, collectionsOfItem } from "../collections.js";
+import { accessContact } from "../accessContact.js";
+import { collectionFields, collectionsOfItem, itemCitation } from "../collections.js";
 import { allowDescriptive, allowStructured } from "../exposure.js";
 import { guidanceEnabled } from "../guidance.js";
-import { generateItemCitation } from "../citation.js";
 import { stripTypedId } from "../typedIds.js";
 import { exportLink, EXPORT_FORMATS } from "../resources.js";
 import { matchSnippet, placeAliases } from "../matching.js";
@@ -155,7 +155,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
     "get_research_item",
     {
       title: "Get research item detail",
-      description: "Research-item metadata, linked entities, rights, media files, IIIF manifest and a generated citation (BibTeX/RIS/CSL-JSON). Long fields cap at 25,000 characters.",
+      description: "Research-item metadata, linked entities, rights, access contact, media files, IIIF manifest and generated citation (BibTeX/RIS/CSL-JSON). Long fields cap at 25,000 characters.",
       annotations: READ_ONLY,
       inputSchema: schemaOnce("get_research_item:in", () => z.strictObject({
         id: idParam(1000)
@@ -183,16 +183,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
       if ("error" in found) return found.error;
       const it = found.record;
       const project = store.projectOf(it);
-      // The citation names the collection the item is filed under: a real
-      // item-set title only, never the project name standing in for one.
-      const cite = generateItemCitation(
-        it,
-        {
-          collection: collectionsOfItem(store, it).flatMap((c) => c.sets.map((s) => s.title))[0] ?? null,
-          project: project?.name ?? null,
-        },
-        citation_format ?? "bibtex",
-      );
+      const cite = itemCitation(store, it, citation_format ?? "bibtex");
       const description = allowDescriptive() && it.description ? capText(it.description) : null;
       const abstract = allowDescriptive() && it.abstract ? capText(it.abstract) : null;
       const toc = allowDescriptive() && it.toc ? capText(it.toc) : null;
@@ -241,6 +232,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
           : {}),
         access_rights: it.access_rights,
         license: it.license,
+        ...(allowStructured() ? { access_contact: accessContact(project) } : {}),
         identifiers: it.typed_identifiers?.length ? it.typed_identifiers : it.identifiers.map((value) => ({ value, type: null })),
         doi: it.doi,
         external_urls: it.urls,

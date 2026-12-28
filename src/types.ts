@@ -104,6 +104,8 @@ export interface ProjectRec extends VisibilityFields {
   university: University;
   /** v5: dcterms:alternative name variants and acronyms. */
   alt_names?: string[];
+  /** v7: dcterms:mediator → who answers access requests instead of the project team; set by hand in Omeka. */
+  access_contacts?: LinkedRef[];
 }
 
 export interface SectionRec extends VisibilityFields {
@@ -496,8 +498,9 @@ export interface SnapshotManifest {
 /** v5: subjects corpus, media records, record timestamps, authority identifiers,
  * alternative names, value annotations (affiliation at the time, transcript
  * provenance, identifier types), all abstracts and languages.
- * v6: the Cluster Chronicles corpus. */
-export const SNAPSHOT_SCHEMA_VERSION = 6;
+ * v6: the Cluster Chronicles corpus.
+ * v7: the access contact of a project. */
+export const SNAPSHOT_SCHEMA_VERSION = 7;
 /** Oldest snapshot schema the loader still serves; later fields are then absent. */
 export const MIN_SNAPSHOT_SCHEMA_VERSION = 4;
 /** The schema version that introduced each corpus newer than v4: an older snapshot serves it empty. */

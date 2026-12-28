@@ -642,6 +642,22 @@ test("accent folding: the same concept matches whichever spelling is asked", asy
   assert.ok(s.results.some((r) => r.id === "item:503"), JSON.stringify(s.results));
 });
 
+test("a record says who to ask for the material, by the website's rule", async () => {
+  const contact = async (id) => (await call("get_research_item", { id })).access_contact;
+  const team = await contact(500);
+  assert.deepEqual(team.ask.map((p) => [p.name, p.role, p.amira_url.split("/").pop()]), [["Beier, Ulli", "Principal investigator", "100"]]);
+  assert.match(team.note, /Not to the institution that keeps it/);
+  const setByHand = await contact(502);
+  assert.deepEqual(setByHand.ask.map((p) => [p.name, p.role]), [["Fendler, Ute", "Access contact"]]);
+  assert.doesNotMatch(setByHand.note, /institution/, "a contact set by hand can belong to it");
+  const nobody = await contact(503);
+  assert.deepEqual(nobody.ask, []);
+  assert.match(nobody.note, /^Write to the DRE \(africamultiple-digital@/);
+  assert.deepEqual((await call("fetch", { id: "item:500" })).metadata.access_contact, team);
+  assert.deepEqual((await call("fetch", { id: "project:300" })).metadata.access_contact, team);
+  assert.deepEqual((await call("get_project", { id: 300 })).access_contact, team);
+});
+
 test("fetch: the appended window is sized to what max_chars leaves, so paging has no gap", async () => {
   const full = await call("get_publication", { id: 510, include_fulltext: true });
   const total = full.fulltext_length;

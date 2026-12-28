@@ -304,13 +304,20 @@ test("search_projects research_section should match the section a project links 
     assert.deepEqual(omekaIds(await call("search_projects", { research_section: "section:400" })), [300, 302]);
   });
 
+/** The contact of a project whose only principal investigator is this person. */
+const askThese = (name, id) => ({
+  ask: [{ name, role: "Principal investigator", amira_url: url(id) }],
+  note: "Write to these people about the material or, if nobody replies, to the DRE (africamultiple-digital@uni-bayreuth.de). " +
+    "Not to the institution that keeps it: it does not answer requests.",
+});
+
 test("get_project: detail, sample items, media count, every id form", async () => {
   const p300 = {
     id: "300", omeka_id: 300, name: "Fixture Art Worlds", university: "University of Bayreuth",
     research_sections: ["Arts & Aesthetics"], principal_investigators: ["Beier, Ulli"], members: ["Fendler, Ute"],
     principal_investigator_refs: [ref("Beier, Ulli", 100)], member_refs: [ref("Fendler, Ute", 101)],
     funded_by: ["University of Bayreuth"], description: "A fixture project about art worlds.",
-    date: { start: "2019-06-01", end: "2022-05-31" }, website: null, item_count: 2, items_with_media: 1,
+    date: { start: "2019-06-01", end: "2022-05-31" }, website: null, access_contact: askThese("Beier, Ulli", 100), item_count: 2, items_with_media: 1,
     items_by_resource_type: { Image: 2 },
     top_subjects: [{ subject: "Islam", item_count: 2 }, { subject: "Architecture", item_count: 1 }],
     sample_items: [itemRef(500, "Yoruba Architecture Study", "Image", "2013"), itemRef(501, "Mosque Photograph Series", "Image", "1955–1968")],
@@ -324,7 +331,7 @@ test("get_project: detail, sample items, media count, every id form", async () =
     research_sections: ["Arts and Aesthetics (renamed)", "Knowledges"], principal_investigators: ["Kaboré, Awa"],
     members: ["Beier, Ulli"], principal_investigator_refs: [ref("Kaboré, Awa", 102)], member_refs: [ref("Beier, Ulli", 100)],
     funded_by: ["Université Joseph Ki-Zerbo"], description: "Urban soundscapes of Ouagadougou.",
-    date: { start: "2021-01-01", end: null }, website: "https://example.org/osa", item_count: 1, items_with_media: 1,
+    date: { start: "2021-01-01", end: null }, website: "https://example.org/osa", access_contact: askThese("Kaboré, Awa", 102), item_count: 1, items_with_media: 1,
     items_by_resource_type: { Sound: 1 }, top_subjects: [{ subject: "Music", item_count: 1 }],
     sample_items: [itemRef(504, "Ouagadougou Street Recording", "Sound", "2021")], amira_url: url(302),
   });
