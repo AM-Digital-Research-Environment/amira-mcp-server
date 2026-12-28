@@ -3,7 +3,7 @@ import type { ToolMap } from "./policy.js";
 import { z } from "zod";
 import { callStore } from "./callStore.js";
 import type { DataStore } from "../data.js";
-import type { Contributor, PersonRec, PodcastRec, ProjectRec, PublicationRec, SectionRec, VideoRec } from "../types.js";
+import type { Contributor, PersonRec, PodcastRec, PublicationRec, VideoRec } from "../types.js";
 import { allowStructured } from "../exposure.js";
 import {
   READ_ONLY,
@@ -13,12 +13,12 @@ import {
   errorResult,
   exposureRestrictedResult,
   filtersEcho,
-  fundingPhase,
   itemRef,
   limitParam,
   offsetParam,
   pageOf,
   personSummary,
+  projectRoles,
   publicationSummary,
   refLabels,
   textParam,
@@ -237,16 +237,6 @@ export function registerPeopleTools(server: Server, tools: ToolMap): void {
       const isPerson = (label: string, refOId: number | null): boolean =>
         oId != null && refOId != null ? refOId === oId : samePerson(label, canonical);
 
-      const asPI = store.projects.filter((p) => p.pis.some((x) => isPerson(x.label, x.o_id)));
-      const asMember = store.projects.filter((p) => p.members.some((x) => isPerson(x.label, x.o_id)));
-      // Sections credit PIs and members the way projects do. Leaving them out
-      // made a section PI who leads no project read as "PI on nothing".
-      const sectionsAsPI = store.sections.filter((s) => s.pis.some((x) => isPerson(x.label, x.o_id)));
-      const sectionsAsMember = store.sections.filter((s) => s.members.some((x) => isPerson(x.label, x.o_id)));
-      const projectRef = (p: ProjectRec) => ({ id: String(p.o_id), omeka_id: p.o_id, name: p.name, amira_url: itemUrl(p.o_id) });
-      const sectionRef = (s: SectionRec) =>
-        ({ id: String(s.o_id), omeka_id: s.o_id, name: s.name, funding_phase: fundingPhase(s), amira_url: itemUrl(s.o_id) });
-
       // Collaborators: other people credited on the same items, publications,
       // podcast episodes or videos. A record counts only when both sides hold
       // a collaborative role on it, and a publication only when both hold the
@@ -337,10 +327,7 @@ export function registerPeopleTools(server: Server, tools: ToolMap): void {
         identifiers: record?.identifiers ?? [],
         ...(record?.alt_names?.length ? { name_variants: record.alt_names } : {}),
         ...(guidanceEnabled() ? { coverage_note: COVERAGE_NOTE } : {}),
-        as_principal_investigator: asPI.map(projectRef),
-        as_member: asMember.map(projectRef),
-        as_section_principal_investigator: sectionsAsPI.map(sectionRef),
-        as_section_member: sectionsAsMember.map(sectionRef),
+        ...projectRoles(store, isPerson),
         contributed_item_count: contributed.length,
         contributed_items: contributed.slice(0, 50).map(({ ref, role }) => ({ role, ...ref })),
         contributed_items_truncated: contributed.length > 50 || undefined,

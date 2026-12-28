@@ -137,7 +137,7 @@ re-run a search in a second spelling.
 
 | Task | Tool | Key params |
 | --- | --- | --- |
-| What connects to X? | `find_related` | `entity_type` (subject/location/person/project) + `value`; a person is a full name or `person:<id>` (a surname shared by several people returns their ids) |
+| What connects to X? | `find_related` | `entity_type` (subject/location/person/project) + `value`; a person is a full name or `person:<id>` (a surname shared by several people returns their ids), and the projects they lead or belong to come with it |
 | What themes does the collection fall into? | `get_semantic_map` | No arguments: the groups (largest first) with size, `by_type`, `top_subjects`, `top_countries`, `top_projects` and `closest_to_centre`; `group` lists one group's records (nearest the centre first, `types` to narrow); `id` finds the group a record falls in, with its `rank_in_group`. Groups are unnamed and renumbered per build |
 | What surrounds this record, by meaning? | `find_related` | `entity_type=record`, `value` = an `omeka_id` or typed id: its 20 closest records by meaning, of any type, stand in for the matched set; `related_*` counts what they share, per corpus (`research_item_count`, `publication_count`, `video_count`, `podcast_count`, `chronicle_count`, `project_count`, `section_count`) |
 | Which ILAM articles are closest in content? | `find_related` | `entity_type=research_item`, `value` = an *African Music* article id: its closest articles by full text (`closest_in_content`), with what they share in the `related_*` lists |

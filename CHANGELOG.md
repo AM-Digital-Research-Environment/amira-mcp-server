@@ -12,6 +12,10 @@ force and what comes next.
   labels as text and matched nothing. A subject id now matches that one heading
   (also a place or person used as a heading), a place id that place and all it
   contains, and an unknown id is an error. Names match as before.
+- **`find_related` names a person's own projects.** Its lists count shared
+  records, so a researcher credited on no item of the project they lead seemed to
+  have none. The projects and sections a person leads or belongs to now come with
+  it, under the names `get_person` uses.
 - **`venue` takes the id of a journal or book.** `venue: "journal:44972"` gives
   the one article in "Religion", a title that is part of 15 others.
 - **Quoted phrases match across a line break.** Full texts break lines inside

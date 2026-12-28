@@ -483,6 +483,21 @@ test("find_related: publications join subject/person pivots", async () => {
   assert.equal(person.matched_publications, 1);
 });
 
+test("find_related names the projects and sections a person leads or belongs to, as get_person does", async () => {
+  const roles = ["as_principal_investigator", "as_member", "as_section_principal_investigator", "as_section_member"];
+  const held = new Set();
+  const { projects, sections } = await lib.ensureStore();
+  for (const name of new Set([...projects, ...sections].flatMap((r) => [...r.pis, ...r.members]).map((r) => r.label))) {
+    const profile = await call("get_person", { name });
+    const related = await call("find_related", { entity_type: "person", value: name });
+    for (const role of roles) {
+      assert.deepEqual(related[role], profile[role].length ? profile[role] : undefined, `${name}: ${role}`);
+      if (profile[role].length) held.add(role);
+    }
+  }
+  assert.ok(held.has("as_principal_investigator") && held.has("as_member"), `the fixture covers ${[...held]}`);
+});
+
 test("transcript search + windowing (videos, podcasts)", async () => {
   const vids = await call("search_videos", { keyword: "planetary-token" });
   assert.equal(vids.total_matches, 1);
