@@ -4,7 +4,7 @@ All 38 core tools are read-only. Results are compact JSON. Search/list tools ret
 `{ count, total_matches, offset, has_more, next_offset?, results[] }` (plus a `filters` echo of the
 filters you actually passed). Every tool clamps an excess `limit` and echoes `requested_limit` /
 `effective_limit`; a page that would exceed 40,000 characters stops early with `response_limited: true`
-(keep following `next_offset`). `search_research_items` adds `suggestions` (which filter to drop) and
+(keep following `next_offset`). `search_research_items` adds `also_by_subject` (items only a subject heading finds), `suggestions` (which filter to drop) and
 `did_you_mean` (stored place names) when a strict combination matches nothing. Errors are tool results
 with `isError` whose text is `{ error: { code, message, suggested_tool?, available_values? } }`.
 String arguments are trimmed; a blank optional filter is ignored. Typed ids work in both vocabularies

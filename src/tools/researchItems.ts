@@ -1,7 +1,7 @@
 import { schemaOnce } from "./schemaOnce.js";
 import { recordArg } from "./records.js";
 import type { ToolMap } from "./policy.js";
-import { isoDate, researchFilterError, selectResearchItems } from "../researchItemQuery.js";
+import { isoDate, researchFilterError, selectResearchItems, type ResearchFilters } from "../researchItemQuery.js";
 import { z } from "zod";
 import { includeSimilarSchema, similarBlock } from "./similar.js";
 import type { ResearchItemRec } from "../types.js";
@@ -11,11 +11,14 @@ import {
   READ_ONLY,
   capOffset,
   capText,
+  containsCI,
   emptyExportHint,
   emptySearchHint,
+  equalsCI,
   errorResult,
   filtersEcho,
   idParam,
+  itemRef,
   itemSummary,
   limitParam,
   offsetParam,
@@ -41,6 +44,32 @@ import {
 } from "../fulltextMaps.js";
 
 const SEARCH_LIMIT = limitParam(20, 100);
+const MAX_HEADING_WORDS = 4;
+
+/** `keyword` does not read subject headings: "manuscripts" is in no title or description, and the
+ * heading of 395 items. An empty or short result then reads as if AMIRA held nothing more. */
+function alsoBySubject(store: DataStore, { keyword, ...others }: ResearchFilters, found: ResearchItemRec[]) {
+  let subject = keyword?.replace(/["“”]/g, "").trim();
+  if (!subject || !allowStructured() || (others.subject && equalsCI(others.subject, subject))) return {};
+  const listed = new Set(found);
+  const rest = selectResearchItems(store, others).filtered.filter((it) => !listed.has(it));
+  const under = (heading: string) => new Set(selectResearchItems(store, { subject: heading }).filtered);
+  const headed = under(subject);
+  let items = rest.filter((it) => headed.has(it));
+  const words = subject.split(/\s+/).filter((w) => w.length > 3);
+  if (!items.length && words.length > 1 && words.length <= MAX_HEADING_WORDS) {
+    // "early modern manuscripts" is two headings: the items under both, and the rarer one to call with.
+    const [rarest, ...more] = words.map((word) => ({ word, items: under(word) })).sort((a, b) => a.items.size - b.items.size);
+    items = rest.filter((it) => rarest!.items.has(it) && more.every((m) => m.items.has(it)));
+    subject = items[0]?.subjects.find((s) => containsCI(s.label, rarest!.word))?.label ?? rarest!.word;
+  }
+  if (!items.length) return {};
+  // Records and not only their number: models passed over the number.
+  const examples = [...new Map(items.map((it) => [it.title, it])).values()].slice(0, 5)
+    .map((it) => ({ ...itemRef(it), project: store.projectOf(it)?.name ?? null }));
+  return { also_by_subject: { subject, items: items.length,
+    hint: "These match by subject heading, which keyword does not read. Call again with this subject and no keyword to list them.", examples } };
+}
 
 export function registerResearchItemTools(server: Server, tools: ToolMap): void {
   // === search_research_items ================================================
@@ -114,6 +143,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
           ...filtersEcho(filters),
           ...(suggestions && guided ? { suggestions } : {}),
           ...(did_you_mean && guided ? { did_you_mean } : {}),
+          ...(guided && !offset ? alsoBySubject(store, filters, filtered) : {}),
         }),
         ...emptySearchHint(filtered.length, filters),
       });

@@ -16,6 +16,12 @@ force and what comes next.
   records, so a researcher credited on no item of the project they lead seemed to
   have none. The projects and sections a person leads or belongs to now come with
   it, under the names `get_person` uses.
+- **`search_research_items` says when a subject heading finds more.** Its
+  `keyword` reads titles and descriptions, not headings: "manuscripts" matched
+  nothing and is the heading of 395 items, "migration" 8 against 119. What it
+  matches is unchanged; `also_by_subject` now gives the number of items the
+  headings add, five of them with their project, and the `subject` that lists
+  them. Words that are several headings ("early modern manuscripts") count too.
 - **`venue` takes the id of a journal or book.** `venue: "journal:44972"` gives
   the one article in "Religion", a title that is part of 15 others.
 - **Quoted phrases match across a line break.** Full texts break lines inside

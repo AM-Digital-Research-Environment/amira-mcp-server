@@ -68,6 +68,24 @@ test("search_research_items keeps its relaxation counts and place spellings besi
   assert.deepEqual([miss.did_you_mean, miss.hint], [[{ filter: "location", values: ["Lagos"] }], SINGLE]);
 });
 
+test("a keyword says how many items only a subject heading finds", async () => {
+  const search = (args) => conn.call("search_research_items", args);
+  const ids = (page) => page.results.map((r) => r.omeka_id);
+  const [words, headed] = [await search({ keyword: "\"Islam\"" }), await search({ subject: "Islam" })];
+  const missing = ids(headed).filter((id) => !ids(words).includes(id));
+  assert.ok(missing.length > 0, "the fixture has items under the heading that do not name it");
+  assert.deepEqual([words.also_by_subject.subject, words.also_by_subject.items], ["Islam", missing.length]);
+  for (const e of words.also_by_subject.examples) assert.ok(missing.includes(e.omeka_id) && e.title && e.amira_url && "project" in e);
+  // Beside another subject, and as two headings no single one of which holds both words.
+  assert.equal((await search({ keyword: "\"Islam\"", subject: "Architecture" })).also_by_subject.items, 1);
+  const two = (await search({ keyword: "Architecture Islam" })).also_by_subject;
+  assert.deepEqual([two.subject, two.examples.map((e) => e.omeka_id)], ["Architecture", [500]]);
+  // The other filters hold, and nothing is said where the heading adds nothing or was asked for.
+  assert.equal((await search({ keyword: "Islam", year_from: 2199 })).also_by_subject, undefined);
+  assert.equal((await search({ keyword: "no-such-word-qq" })).also_by_subject, undefined);
+  assert.equal((await search({ keyword: "Islam", subject: "Islam" })).also_by_subject, undefined);
+});
+
 test("AMIRA_GUIDANCE=off: empty searches stay bare, matching ones are unchanged", async () => {
   // Results read the variable per call, so take the guided bodies first.
   const guided = [];
@@ -83,6 +101,7 @@ test("AMIRA_GUIDANCE=off: empty searches stay bare, matching ones are unchanged"
         }
       }
       assert.ok(!("did_you_mean" in (await off.call("search_research_items", { location: "Lagoss" }))));
+      assert.ok(!("also_by_subject" in (await off.call("search_research_items", { keyword: "\"Islam\"" }))));
       for (const [i, [tool, args]] of MATCHING_SEARCHES.entries()) {
         assert.deepEqual(await off.call(tool, args), guided[i], `${tool} ${JSON.stringify(args)}`);
       }
