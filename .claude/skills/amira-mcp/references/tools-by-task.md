@@ -110,7 +110,7 @@ read the numbers from the payload and cite as usual.
 | Full publication + citation export (full text opt-in) | `get_publication` | Omeka `id` or repository alias; `citation_format=bibtex` (default), `ris`, or `csl-json`; linked authors/editors/publisher/venue, conference details, page extent, access statements and thesis advisers. `include_fulltext=true` + `fulltext_offset`/`fulltext_max_chars` for extracted text (cap 25k chars/call) |
 | Export a filtered bibliography | `search_publications` | Simplest: `export=bibtex` (or `ris`, `csl-json`, `csv`, `jsonl`) returns one `resource_link` to the whole file. Inline alternative: `citation_format=…` replaces summaries with entries, max 25 records and 44,000 UTF-8 bytes per page; follow `next_offset` even when `count` is below the requested limit (`response_limited` marks byte-limited pages) |
 | Count publication types, years, languages, subjects, authors/editors or venues | `list_publication_facets` | `facet` plus the same filters as `search_publications`; counts cover the complete filtered corpus, not just a search page. One publication counts once per value; `missing_values` reports missing metadata |
-| Journals the cluster publishes in | `list_journals` | `keyword`; ranked by publication count, with ISSN + country; feed the title into the `venue` filter |
+| Journals the cluster publishes in | `list_journals` | `keyword`; ranked by publication count, with ISSN + country; feed `journal:ID` (that one journal) or the title into the `venue` filter |
 
 ## Podcasts, YouTube videos & Cluster Chronicles
 

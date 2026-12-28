@@ -409,6 +409,10 @@ test("search_publications: fulltext reach, snippet, has_fulltext/venue/author fi
   assert.equal((await call("search_publications", { has_fulltext: true })).total_matches, 1);
   assert.equal((await call("search_publications", { has_fulltext: false })).total_matches, 1);
   assert.equal((await call("search_publications", { venue: "Society" })).total_matches, 1);
+  // By its id: that one journal, not every venue whose title contains the text.
+  assert.equal((await call("search_publications", { venue: "journal:520" })).total_matches, 1);
+  assert.equal((await call("list_publication_facets", { facet: "type", venue: "journal:520" })).total_matches, 1);
+  assert.equal((await call("search_publications", { venue: "journal:521" })).total_matches, 0);
   assert.equal((await call("search_publications", { author: "Ute Fendler" })).total_matches, 1); // reversed order
 });
 

@@ -12,6 +12,8 @@ force and what comes next.
   labels as text and matched nothing. A subject id now matches that one heading
   (also a place or person used as a heading), a place id that place and all it
   contains, and an unknown id is an error. Names match as before.
+- **`venue` takes the id of a journal or book.** `venue: "journal:44972"` gives
+  the one article in "Religion", a title that is part of 15 others.
 - **Quoted phrases match across a line break.** Full texts break lines inside
   phrases, so "oral history" missed "oral" at the end of one line and "history"
   at the start of the next. Every earlier match remains.

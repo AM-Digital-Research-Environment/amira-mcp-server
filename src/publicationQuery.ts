@@ -10,13 +10,14 @@ import { personMatches } from "./names.js";
 import { anyContainsCI, closestValues, containsCI, emptyKeyword, equalsCI, keywordMatchesFolded, parseKeyword, refLabels } from "./matching.js";
 import { fold, foldCached } from "./text.js";
 import { invalidDate, isoDate, sinceMatches, type QueryError } from "./researchItemQuery.js";
+import { parseTypedId } from "./typedIds.js";
 import { INVALID_YEAR_RANGE } from "./errorCodes.js";
 
 export const publicationFilters = {
   keyword: z.string().max(1000).optional().describe("Title, abstracts, venue, subjects or full text; every word must match, quote a phrase"),
   author: z.string().max(1000).optional().describe("Author/editor name, either name order"),
   type: z.string().max(1000).optional().describe("Exact type; discover values with list_publication_facets"),
-  venue: z.string().max(1000).optional().describe("Journal/book title, partial"),
+  venue: z.string().max(1000).optional().describe("Journal/book title, partial, or journal:ID"),
   subject: z.string().max(1000).optional().describe("Subject heading, partial"),
   language: z.string().max(1000).optional().describe("Language name or ISO code"),
   has_fulltext: z.boolean().optional().describe("Filter by extracted full-text availability"),
@@ -59,6 +60,14 @@ function foldedMeta(store: DataStore): Map<number, string[]> {
       .filter((s): s is string => !!s).map(fold)])));
 }
 
+/** What appeared in a venue: in that one journal or book for its typed id ("journal:520"),
+ * else in any whose title contains the text. The title "Religion" is part of 15 others. */
+function inVenue(value: string): (p: PublicationRec) => boolean {
+  const typed = parseTypedId(value);
+  const oId = typed && (typed.kind === "journal" || typed.kind === "publication") ? Number(typed.key) : Number.NaN;
+  return Number.isSafeInteger(oId) ? (p) => p.venue_ref?.o_id === oId : (p) => containsCI(p.venue, value);
+}
+
 export function selectPublications(store: DataStore, args: PublicationFilters) {
   const fulltextOnly = new Set<number>();
   /** Curator mode (#26): matched only in a private full text. */
@@ -67,9 +76,10 @@ export function selectPublications(store: DataStore, args: PublicationFilters) {
   const parsed = args.keyword ? parseKeyword(args.keyword) : null;
   const keyword = parsed && !emptyKeyword(parsed) ? parsed : null;
   const meta = keyword ? foldedMeta(store) : null;
+  const ofVenue = args.venue ? inVenue(args.venue) : null;
   const records = store.publications.filter((p) => {
     if (args.type && !equalsCI(p.type, args.type)) return false;
-    if (args.venue && !containsCI(p.venue, args.venue)) return false;
+    if (ofVenue && !ofVenue(p)) return false;
     if (args.subject && !anyContainsCI(refLabels(p.subjects), args.subject)) return false;
     if (args.language && !store.languageIndex.matches(languagesOf(p).map((label) => ({ label, o_id: null })), args.language)) return false;
     if (args.has_fulltext !== undefined && !!p.fulltext !== args.has_fulltext) return false;
