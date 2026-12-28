@@ -86,6 +86,18 @@ test("search_chronicles filters by person (credit or depiction), form, place, su
   assert.equal((await call("search_chronicles", { year_from: 2026, year_to: 2020 })).error.code, "invalid_range");
 });
 
+test("search_chronicles says who made the works found, with the link of each person", async () => {
+  const { people } = await call("search_chronicles", {});
+  assert.deepEqual(people.map(({ amira_url, ...p }) => p), [
+    { name: "Fendler, Ute", roles: ["Photographer", "Translator"], works: 2 },
+    { name: "Beier, Ulli", roles: ["Author"], works: 1 },
+  ], "most works first; the person a photograph shows did not make it");
+  assert.deepEqual(people.map((p) => p.amira_url.split("/").pop()), ["101", "100"]);
+  assert.deepEqual((await call("search_chronicles", { form: "essay" })).people.map((p) => p.works), [1, 1], "of the works found only");
+  assert.equal((await call("search_chronicles", { offset: 1 })).people, undefined, "once, on the first page");
+  assert.equal((await call("search_chronicles", { keyword: "nosuchword" })).people, undefined);
+});
+
 test("search_chronicles reaches the full text with a snippet", async () => {
   const hits = await call("search_chronicles", { keyword: "baobab-chronicle-token" });
   assert.equal(hits.total_matches, 1);

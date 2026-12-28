@@ -19,7 +19,7 @@ import { parseTypedId, stripTypedId } from "../../typedIds.js";
 import type { ChronicleRec, LinkedRef, ProjectRec, PublicationRec, ResearchItemRec } from "../../types.js";
 import { itemUrl } from "../../urls.js";
 import {
-  READ_ONLY, containsCI, equalsCI, errorResult, exposureRestrictedResult, itemRef, limitParam, textParam, textResult, type Server,
+  READ_ONLY, containsCI, equalsCI, errorResult, exposureRestrictedResult, itemRef, limitParam, projectRoles, textParam, textResult, type Server,
 } from "../_shared.js";
 import { APP_UI_META } from "../apps.js";
 import type { ToolMap } from "../policy.js";
@@ -254,6 +254,8 @@ function relatedByEntity(store: DataStore, type: "subject" | "location" | "perso
       : seedRecord ? seedEntity(store, type, seedRecord.o_id)
         : resolveEntities(store, value, type);
   const sampleCap = Math.min(limit, SAMPLE_CAP);
+  // related_projects counts shared records: it is empty for a person credited on no item of a project they lead.
+  const roles = type === "person" ? Object.fromEntries(Object.entries(projectRoles(store, matchesPerson)).filter(([, refs]) => refs.length)) : {};
   const empty = !seed.length && !matchedPubs.length && !matchedChronicles.length && guidanceEnabled()
     ? { hint: seedRecord ? `No record is linked to '${seedRecord.name}' (${type}:${seedRecord.o_id}).`
       : type === "subject" ? `No subject heading contains '${value}'. Check the spelling, or browse headings with list_subjects.`
@@ -273,6 +275,7 @@ function relatedByEntity(store: DataStore, type: "subject" | "location" | "perso
     ...(type !== "project" ? { matched_chronicles: matchedChronicles.length } : {}),
     ...(pooled ? { matched_value_count: pooled.length, matched_values: pooled.slice(0, limit) } : {}),
     ...empty,
+    ...roles,
     ...lists.toResponse(limit),
     sample_items: seed.slice(0, sampleCap).map(itemRef),
     ...(matchedPubs.length

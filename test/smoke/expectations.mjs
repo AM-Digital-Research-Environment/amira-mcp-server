@@ -8,7 +8,7 @@
 // made private upstream; 3793 public after that.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT } from "../helpers/env.mjs";
+import { SERVER_STDIO } from "../helpers/env.mjs";
 
 export const MIN_RESEARCH_ITEMS = 3750;
 export const MIN_PUBLICATIONS = 240;
@@ -21,9 +21,10 @@ export const MIN_CHRONICLES = 50;
  * since DRE Site URLs (v1.49.0) records the address the site publishes in its
  * manifest's `siteUrl` (AMIRA moved to `/amira` on 2026-12-21); an older
  * snapshot, like the bundled one, has none, and pages are core's `/s/amira`.
- * Read from data/ because that is what the smoke servers serve.
+ * Read from the data/ beside the server under test: an unpacked bundle brings
+ * its own, and the checkout that tests it may have none.
  */
-export function snapshotItemBase(dataDir = path.join(REPO_ROOT, "data")) {
+export function snapshotItemBase(dataDir = path.join(path.dirname(SERVER_STDIO), "..", "data")) {
   let siteUrl;
   try {
     const { current } = JSON.parse(readFileSync(path.join(dataDir, "active.json"), "utf8"));

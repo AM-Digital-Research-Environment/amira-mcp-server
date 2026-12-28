@@ -17,7 +17,7 @@ inter- and transdisciplinary forms of collaborative research and theory-building
 Two seven-year funding phases:
 
 - **AM 1.0 (2019–2025)** — built the collaboration between the research centres and the shared
-  infrastructure. Most digitised material in AMIRA comes from this phase.
+  infrastructure. Most research items in AMIRA come from this phase.
 - **AM 2.0 (2026–2032), "Worldmaking from the Vantage Point of Africa"** — research on the multiple,
   relational, and reflexive **making and unmaking of world(s)**, approaching Africa not as a world apart
   but as part of a globally entangled world (after Achille Mbembe's "from the vantage point of Africa").
@@ -73,7 +73,7 @@ analogue and digital, qualitative and quantitative data into a common research p
 long-term aim of developing fluid IT ontologies.
 
 **AMIRA** is the cluster's research-data collection, published on the DRE's public **Omeka S site** at
-<https://data.africamultiple.uni-bayreuth.de> — projects, digitised collections, people, bibliography,
+<https://data.africamultiple.uni-bayreuth.de> — projects, their research items, people, bibliography,
 podcasts, and the cluster's YouTube videos. This MCP server is itself a DRE project: it reads the
 site's openly published REST API into an offline snapshot and re-exposes it as read-only tools, so
 every result can be cited back to its `amira_url` page on the site. A separate, internal curator

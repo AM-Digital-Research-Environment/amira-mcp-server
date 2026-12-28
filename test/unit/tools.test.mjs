@@ -409,6 +409,10 @@ test("search_publications: fulltext reach, snippet, has_fulltext/venue/author fi
   assert.equal((await call("search_publications", { has_fulltext: true })).total_matches, 1);
   assert.equal((await call("search_publications", { has_fulltext: false })).total_matches, 1);
   assert.equal((await call("search_publications", { venue: "Society" })).total_matches, 1);
+  // By its id: that one journal, not every venue whose title contains the text.
+  assert.equal((await call("search_publications", { venue: "journal:520" })).total_matches, 1);
+  assert.equal((await call("list_publication_facets", { facet: "type", venue: "journal:520" })).total_matches, 1);
+  assert.equal((await call("search_publications", { venue: "journal:521" })).total_matches, 0);
   assert.equal((await call("search_publications", { author: "Ute Fendler" })).total_matches, 1); // reversed order
 });
 
@@ -477,6 +481,21 @@ test("find_related: publications join subject/person pivots", async () => {
 
   const person = await call("find_related", { entity_type: "person", value: "Ute Fendler" });
   assert.equal(person.matched_publications, 1);
+});
+
+test("find_related names the projects and sections a person leads or belongs to, as get_person does", async () => {
+  const roles = ["as_principal_investigator", "as_member", "as_section_principal_investigator", "as_section_member"];
+  const held = new Set();
+  const { projects, sections } = await lib.ensureStore();
+  for (const name of new Set([...projects, ...sections].flatMap((r) => [...r.pis, ...r.members]).map((r) => r.label))) {
+    const profile = await call("get_person", { name });
+    const related = await call("find_related", { entity_type: "person", value: name });
+    for (const role of roles) {
+      assert.deepEqual(related[role], profile[role].length ? profile[role] : undefined, `${name}: ${role}`);
+      if (profile[role].length) held.add(role);
+    }
+  }
+  assert.ok(held.has("as_principal_investigator") && held.has("as_member"), `the fixture covers ${[...held]}`);
 });
 
 test("transcript search + windowing (videos, podcasts)", async () => {
@@ -621,6 +640,22 @@ test("accent folding: the same concept matches whichever spelling is asked", asy
   // The openai search surface folds too, and its snippet offsets stay valid.
   const s = await call("search", { query: "cote d'ivoire" });
   assert.ok(s.results.some((r) => r.id === "item:503"), JSON.stringify(s.results));
+});
+
+test("a record says who to ask for the material, by the website's rule", async () => {
+  const contact = async (id) => (await call("get_research_item", { id })).access_contact;
+  const team = await contact(500);
+  assert.deepEqual(team.ask.map((p) => [p.name, p.role, p.amira_url.split("/").pop()]), [["Beier, Ulli", "Principal investigator", "100"]]);
+  assert.match(team.note, /Not to the institution that keeps it/);
+  const setByHand = await contact(502);
+  assert.deepEqual(setByHand.ask.map((p) => [p.name, p.role]), [["Fendler, Ute", "Access contact"]]);
+  assert.doesNotMatch(setByHand.note, /institution/, "a contact set by hand can belong to it");
+  const nobody = await contact(503);
+  assert.deepEqual(nobody.ask, []);
+  assert.match(nobody.note, /^Write to the DRE \(africamultiple-digital@/);
+  assert.deepEqual((await call("fetch", { id: "item:500" })).metadata.access_contact, team);
+  assert.deepEqual((await call("fetch", { id: "project:300" })).metadata.access_contact, team);
+  assert.deepEqual((await call("get_project", { id: 300 })).access_contact, team);
 });
 
 test("fetch: the appended window is sized to what max_chars leaves, so paging has no gap", async () => {

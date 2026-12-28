@@ -1,10 +1,10 @@
 // Generated citations for research items (issue #4).
 //
 // Only 31 of ~4,000 items carry `dcterms:bibliographicCitation`, so a model
-// asked to cite a digitised artefact has to assemble the reference itself. This
+// asked to cite one has to assemble the reference itself. This
 // module does it once, deterministically, from the structured fields the item
 // already exposes — mirroring what get_publication does for the bibliography,
-// but with the vocabulary archival material actually needs (creator roles,
+// but with the vocabulary a research item actually needs (creator roles,
 // medium, holding repository, collection) instead of journal/volume/issue.
 //
 // Three exports, because the three consumers differ: a readable note-style
@@ -78,7 +78,7 @@ const REPOSITORY_ROLE = "repository";
 
 /** Resource type → BibTeX entry. Plain BibTeX has no artefact entry, so `misc`
  * carries almost everything (the medium survives in `type`/`note`); manuscripts
- * are the one archival case `unpublished` describes better. */
+ * are the one case `unpublished` describes better. */
 const BIBTEX_ENTRY: Record<string, string> = { manuscript: "unpublished" };
 
 /** Resource type → RIS reference type (the tags Zotero/EndNote key on). */

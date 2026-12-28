@@ -5,6 +5,7 @@
 // the PROJECT is the collection unit here; its item sets are metadata. Nothing
 // below requires the sets to be public: a project whose set is missing from the
 // snapshot still forms a collection from its research items' project link.
+import { generateItemCitation, type CitationFormat, type GeneratedCitation } from "./citation.js";
 import type { DataStore } from "./data.js";
 import type { ItemSetRec, ProjectRec, ResearchItemRec } from "./types.js";
 import { fold } from "./text.js";
@@ -132,6 +133,15 @@ export function collectionsOfItem(store: DataStore, it: ResearchItemRec): Collec
     if (c) candidates.add(c);
   }
   return [...candidates].filter((c) => inCollection(it, c));
+}
+
+/** A research item's generated citation. It names the collection the item is filed under:
+ * a real item-set title only, never the project name standing in for one. */
+export function itemCitation(store: DataStore, it: ResearchItemRec, format: CitationFormat): GeneratedCitation {
+  return generateItemCitation(it, {
+    collection: collectionsOfItem(store, it).flatMap((c) => c.sets.map((s) => s.title))[0] ?? null,
+    project: store.projectOf(it)?.name ?? null,
+  }, format);
 }
 
 /** Membership follows the item's own project link; item-set membership only

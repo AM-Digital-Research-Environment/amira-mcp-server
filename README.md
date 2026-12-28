@@ -26,15 +26,17 @@ Bayreuth holds the metadata layer that points to it. Research data becomes
 findable without being relocated. High-quality metadata makes researchers' data
 more discoverable and their work more visible to a wider community of peers.
 
-This server exposes AMIRA's **projects**, thematic **research sections**, ~4,000
-digitised **research items**, **people**, **institutions**, **groups**,
-**collections**, the cluster **bibliography with searchable full text** (extracted
-from the open-access PDFs) and its **journals**, **podcast episodes with
-transcripts**, the cluster's **YouTube videos with searchable transcripts**, and
-the **Cluster Chronicles**, its writer-in-residence works (essays and poems with
-their full text, photographs, events) — as 38 core tools an LLM can query, five research-workflow prompts, and resources
-for citable records and bulk exports. From one MCP interface, clients can move
-across records and the places, languages, and subjects that connect them.
+This server exposes AMIRA's **projects**, thematic **research sections**, the
+projects' ~4,000 **research items** (mostly metadata, some with media files),
+**people**, **institutions**, **groups**, **collections**, the cluster
+**bibliography with searchable full text** (extracted from the open-access PDFs)
+and its **journals**, **podcast episodes with transcripts**, the cluster's
+**YouTube videos with searchable transcripts**, and the **Cluster Chronicles**,
+its writer-in-residence works (essays and poems with their full text,
+photographs, events) — as 38 core tools an LLM can query, five research-workflow
+prompts, and resources for citable records and bulk exports. From one MCP
+interface, clients can move across records and the places, languages, and
+subjects that connect them.
 
 Every record carries an **`amira_url`** — its public page on the Omeka S site
 (`…/s/amira/item/<id>`) — so findings can be **cited as links** back to the source.
@@ -89,7 +91,7 @@ Call `get_collection_overview` first to scope the data, then drill in.
 | `search_publications` / `get_publication` | Filter the bibliography by author, subject, language, type, venue, year, date added and full-text availability; search abstracts in every language and extracted PDF text; `include_abstract` adds each abstract and the subjects to the summaries. Detail adds every abstract with its language, linked authorities, conference/extent/access/thesis metadata. `citation_format` selects BibTeX/RIS/CSL-JSON per page; `export` links the whole result as one file |
 | `list_publication_facets` | Counts by type, year, language, subject, author/editor or venue across the complete filtered bibliography; ranked and paginated |
 | `list_journals` | The journals the cluster publishes in, ranked by publication count, with ISSN and country — pair with the `venue` filter |
-| `find_related` | Cross-entity discovery: pivot from a subject/place/person/project to co-occurring entities (incl. publications, and Cluster Chronicles works for subject/place/person), from an ILAM *African Music* article (`entity_type=research_item`) to its closest articles by full text, or from any embedded record (`entity_type=record`) to its closest records by meaning and what they share |
+| `find_related` | Cross-entity discovery: pivot from a subject/place/person/project to co-occurring entities (incl. publications, and Cluster Chronicles works for subject/place/person; for a person also the projects and sections they lead or belong to), from an ILAM *African Music* article (`entity_type=research_item`) to its closest articles by full text, or from any embedded record (`entity_type=record`) to its closest records by meaning and what they share |
 | `search_chronicles` / `get_chronicle` | The Cluster Chronicles, the cluster's writer-in-residence programme curated by Ute Fendler (Elnathan John 2021, Jean Luc Raharimanana 2023, Umar Timol 2024, Egara Kabaji 2026): one record per work, filterable by chronicler or other credited or depicted person, form (essay, poem, still image, event, video), year, subject, place and keyword (reaching into the essays' and poems' full text, with a snippet). Detail gives the credits with their roles (author, photographer, artist, translator, speaker, moderator), the people a photograph depicts, linked and literal subjects and places, the related works, videos and podcast episodes as typed ids, the images, and the abstract **flagged as AI-written with the model that wrote it**; the text is opt-in (`include_text`, paged with `text_offset` / `text_max_chars`) |
 | `search_podcasts` / `get_podcast` | Cluster podcast episodes with searchable transcripts, filterable by language; detail gives the duration, audio file and the **model that generated the transcript**; transcript text is opt-in |
 | `search_videos` / `get_video` | The cluster's YouTube videos — **full-text search over transcripts** (match snippets; thumbnail; transcript opt-in on detail) |
@@ -335,7 +337,8 @@ get_podcast use). Publication full text works the same way
 matching get_publication), and `max_chars` caps the whole text body. The
 appended window is sized against what `max_chars` leaves after the metadata
 header, so `*_returned_chars` is exactly what landed in `text` and the next page
-starts at `offset + returned_chars` with no gap.
+starts at `offset + returned_chars` with no gap. `metadata` carries the access
+rights, the licence, a ready citation (BibTeX) and the linked people and project.
 
 ```bash
 npm run build && npm run start:http     # → http://localhost:8787/mcp

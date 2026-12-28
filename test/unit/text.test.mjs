@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { hermeticEnv } from "../helpers/env.mjs";
 
 hermeticEnv();
-const { fold, foldCached, foldedIndexOf, DataStore, withStore, SNAPSHOT_SCHEMA_VERSION } = await import("../../server/lib.js");
+const { fold, foldCached, foldedIndexOf, foldedMatches, DataStore, withStore, SNAPSHOT_SCHEMA_VERSION } = await import("../../server/lib.js");
 const { buildFixture } = await import("../fixtures/fixture-data.mjs");
 
 /** A store with empty fold caches: running under a fresh one is a cache clear. */
@@ -31,6 +31,14 @@ test("fold: precomposed and decomposed spellings converge", () => {
   assert.notEqual(precomposed, decomposed, "the two encodings really do differ");
   assert.equal(fold(precomposed), "cote");
   assert.equal(fold(decomposed), "cote");
+});
+
+test("a phrase matches across a line break, with offsets into the original", () => {
+  const text = "Sources: oral\nhistory interviews,\tand oral history archives.";
+  const { total, ranges } = foldedMatches(text, "Oral history");
+  assert.equal(total, 2);
+  assert.deepEqual(ranges.map((r) => text.slice(r.start, r.end)), ["oral\nhistory", "oral history"]);
+  assert.equal(fold(text).length, text.length, "one character stays one character");
 });
 
 test("foldCached: memoises large texts and returns the same result as fold", () => {

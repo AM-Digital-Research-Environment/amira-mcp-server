@@ -163,7 +163,7 @@ test("CSL-JSON is an object, typed by medium", () => {
   assert.equal(cite({ type: "Dataset" }, sources, "csl-json").export.type, "dataset");
 });
 
-test("manuscripts are the one archival case BibTeX types as unpublished", () => {
+test("manuscripts are the one case BibTeX types as unpublished", () => {
   assert.ok(cite({ type: "Manuscript" }).export.startsWith("@unpublished{amira-7392,"));
   assert.ok(cite({}).export.startsWith("@misc{amira-7392,"));
   // @unpublished demands a note; the AMIRA id guarantees one exists.

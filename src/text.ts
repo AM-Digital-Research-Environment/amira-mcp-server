@@ -33,6 +33,8 @@ const TYPOGRAPHIC: Record<string, string> = {
   "“": '"', "”": '"', "„": '"', "«": '"', "»": '"', "″": '"', "‟": '"',
   "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "―": "-", "−": "-",
   "\u00a0": " ", "\u202f": " ", "\u2009": " ",
+  // PDF full texts break lines inside a phrase: "oral\nhistory" is "oral history".
+  "\n": " ", "\r": " ", "\t": " ",
   "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss", "ẞ": "SS",
 };
 const TYPOGRAPHIC_RE = new RegExp(`[${Object.keys(TYPOGRAPHIC).join("")}]`, "g");
@@ -47,7 +49,7 @@ function stripMarks(s: string): string {
   return map(map(s).normalize("NFD").replace(COMBINING_MARKS, ""));
 }
 
-/** Lowercase + strip diacritics + normalise quotes, dashes and ligatures. */
+/** Lowercase + strip diacritics + normalise quotes, dashes, ligatures and line breaks. */
 export function fold(s: string): string {
   return stripMarks(s).toLowerCase();
 }

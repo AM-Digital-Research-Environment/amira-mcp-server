@@ -336,6 +336,7 @@ export function transformProject(item: OmekaItem): ProjectRec {
     url: uriValues(item, "fabio:hasURL")[0]?.url ?? null,
     university: uniFromDreId(dreId),
     alt_names: allStrings(item, "dcterms:alternative"),
+    access_contacts: linkedRefs(item, "dcterms:mediator"),
   };
 }
 

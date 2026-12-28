@@ -109,7 +109,7 @@ export function registerPrompts(server: McpServer, servedTools: ReadonlySet<stri
           `2. list_publication_facets (facet: type, then year) with keyword "${topic}"${years ? " and the year range" : ""} to size the field.\n` +
           `3. search_publications with keyword "${topic}" (and subject if a heading fits); page with next_offset. Prefer records with has_fulltext.\n` +
           "4. For the most relevant open-access works, get_text_passages with their typed ids and the topic to quote evidence.\n" +
-          `5. search_research_items and find_related (entity_type subject) for archival material and connected projects.\n` +
+          `5. search_research_items and find_related (entity_type subject) for research items and connected projects.\n` +
           "6. Group the works by theme and period, name the main authors and projects, and list open questions.\n\n" +
           cite(),
       );
@@ -167,7 +167,7 @@ export function registerPrompts(server: McpServer, servedTools: ReadonlySet<stri
       text(
         `Report what the AMIRA collection holds about "${place}".\n\n` +
           `1. list_locations with keyword "${place}" — the matching place records, their country and item counts.\n` +
-          `2. search_research_items with location "${place}" — representative items; use has_media to find digitised material.\n` +
+          `2. search_research_items with location "${place}" — representative items; use has_media to find those with media files.\n` +
           `3. find_related with entity_type location and value "${place}" — connected projects, subjects and people.\n` +
           `4. list_years with filters.location "${place}" — the periods covered.\n` +
           "5. Summarise holdings by project, type, language and period, and note what is missing.\n\n" +

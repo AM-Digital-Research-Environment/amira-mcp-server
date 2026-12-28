@@ -12,6 +12,43 @@ force and what comes next.
   labels as text and matched nothing. A subject id now matches that one heading
   (also a place or person used as a heading), a place id that place and all it
   contains, and an unknown id is an error. Names match as before.
+- **`find_related` names a person's own projects.** Its lists count shared
+  records, so a researcher credited on no item of the project they lead seemed to
+  have none. The projects and sections a person leads or belongs to now come with
+  it, under the names `get_person` uses.
+- **`search_research_items` says when a subject heading finds more.** Its
+  `keyword` reads titles and descriptions, not headings: "manuscripts" matched
+  nothing and is the heading of 395 items, "migration" 8 against 119. What it
+  matches is unchanged; `also_by_subject` now gives the number of items the
+  headings add, five of them with their project, and the `subject` that lists
+  them. Words that are several headings ("early modern manuscripts") count too.
+- **`venue` takes the id of a journal or book.** `venue: "journal:44972"` gives
+  the one article in "Religion", a title that is part of 15 others.
+- **People come with their links.** `get_podcast` gives each person's
+  `amira_url` and `get_video` adds `speaker_refs`. Without them a model linked a
+  speaker's name to the recording.
+- **`search_chronicles` says who made the works found:** `people` gives each
+  person's roles, number of works and `amira_url`. The rows give names only, so
+  an answer on the writers in residence could link none of them.
+- **`get_institution` lists publications:** the newest 25 the organisation
+  published, funded, wrote or granted a degree for, with its role. The profiles
+  of 160 publishers and funders were empty.
+- **`fetch` says how a record may be used and cited.** Its `metadata` adds the
+  access rights, the licence, a ready citation with BibTeX, and the linked
+  people, project and sections, under the names the `get_*` tools use.
+- **`access_contact` says who to ask for the material.** `get_research_item`,
+  `get_project` and `fetch` give it by the rule of the website's "Who to ask": the
+  contact set by hand on the project (`dcterms:mediator`), else its principal
+  investigators, else the DRE. The record itself names only the institution that
+  keeps the material, which does not answer requests, and models sent people
+  there. The snapshot schema goes to 7: a server serves its older data until the
+  first crawl is done.
+- **Quoted phrases match across a line break.** Full texts break lines inside
+  phrases, so "oral history" missed "oral" at the end of one line and "history"
+  at the start of the next. Every earlier match remains.
+- **Research items are no longer called archival or digitised** in tool texts,
+  prompts and the skill: most are metadata about what the projects produced or
+  documented, and two in five have media files.
 - **`hono` 4.13.28**, for an advisory on its AWS Lambda adapters
   (GHSA-fchq-xxfc-3c5m), which this server does not use.
 

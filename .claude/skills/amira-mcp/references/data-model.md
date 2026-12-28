@@ -29,6 +29,7 @@ The central artefact (image, text, audio, moving image, …). Returned in full b
 | `formats[]` / `physical_notes[]` | Genre/format descriptors (linked authority) and free-text physical notes. |
 | `description`, `abstract`, `table_of_contents` | Free text (truncated at 25,000 chars). |
 | `sponsors[]`, `access_rights[]`, `license` | Funding and rights statements. |
+| `access_contact` | Who to ask for the material: `ask[]` (name, role, `amira_url`) and a `note`. Never send anyone to the institution in `provenance[]` instead: it keeps the material but does not answer requests. |
 | `provenance[]` | Holding institution(s) `{ name, amira_url }` — linked when the institution has its own record. |
 | `identifiers[]` | `{ value, type }` — e.g. "Locally defined identifier", "Publisher, distributor, or vendor stock number". |
 | `doi`, `external_urls[]`, `collection_url`, `rdspace_handle` | External links and repository handles. |
@@ -82,7 +83,7 @@ list when they occur as a full credit; a fragment returns candidates.
 
 Organisation authority records, typed: `kind` = institution (508) or group (84). `get_institution`
 (works for both) adds `part_of[]`, `partner_categories[]`, funded/hosted projects, affiliated
-persons, and contributed items (slim refs); coordinates, Wikidata link and `identifiers[]` when
+persons, contributed items and publications (slim refs with the organisation's `role`); coordinates, Wikidata link and `identifiers[]` when
 reconciled, and `name_variants[]` (acronyms such as "UJKZ", which also resolve).
 `list_cluster_partners` groups the Africa Multiple institutional partner network by Omeka category:
 `amrc`, `privileged`, `cooperation`, and `global`.
@@ -129,10 +130,10 @@ The publication-venue authority (`list_journals`): `journal` (title), `id` / `om
 ## Podcast episode / YouTube video
 
 Podcasts: `title`, `series`, `episode`, `date`, `date_status` (published/scheduled/unknown),
-`duration` (ISO 8601, e.g. `PT21M35S`), `abstract`, `people[]` (speaker/host/sound engineer), `url`
+`duration` (ISO 8601, e.g. `PT21M35S`), `abstract`, `people[]` (speaker/host/sound engineer, linked), `url`
 plus `amira_url`, `media[]` (the audio file), `transcript_generated_by` (the speech model that wrote the
 transcript — all 43 are machine-generated), and `has_transcript` / `transcript_length`. Videos: `title`,
-`date`, `date_status`, `abstract`, `playlists[]`, `speakers[]`, `languages[]`, watch `url`, `thumbnail`,
+`date`, `date_status`, `abstract`, `playlists[]`, `speakers[]` (`speaker_refs[]` adds the links), `languages[]`, watch `url`, `thumbnail`,
 `amira_url`, and `has_transcript` (most videos have transcripts). Transcripts are searchable in full via
 `search_podcasts` and `search_videos` (a transcript hit returns a `transcript_snippet`), but the
 detail tools (`get_video` / `get_podcast`) **omit the transcript text unless

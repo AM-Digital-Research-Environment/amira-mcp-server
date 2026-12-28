@@ -112,6 +112,22 @@ export function fundingPhase(s: SectionRec): string | null {
   return year >= 2026 ? "AM 2.0 (2026–2032)" : "AM 1.0 (2019–2025)";
 }
 
+/** The projects and research sections a person leads or belongs to. Sections credit
+ * PIs and members the way projects do: leaving them out made a section PI who leads
+ * no project read as "PI on nothing". */
+export function projectRoles(store: DataStore, isPerson: (name: string, oId: number | null) => boolean) {
+  const among = (refs: { label: string; o_id: number | null }[]) => refs.some((r) => isPerson(r.label, r.o_id));
+  const project = (p: ProjectRec) => ({ id: String(p.o_id), omeka_id: p.o_id, name: p.name, amira_url: itemUrl(p.o_id) });
+  const section = (s: SectionRec) =>
+    ({ id: String(s.o_id), omeka_id: s.o_id, name: s.name, funding_phase: fundingPhase(s), amira_url: itemUrl(s.o_id) });
+  return {
+    as_principal_investigator: store.projects.filter((p) => among(p.pis)).map(project),
+    as_member: store.projects.filter((p) => among(p.members)).map(project),
+    as_section_principal_investigator: store.sections.filter((s) => among(s.pis)).map(section),
+    as_section_member: store.sections.filter((s) => among(s.members)).map(section),
+  };
+}
+
 export function sectionSummary(
   s: SectionRec,
   counts: { projectCount?: number; itemCount?: number } = {},

@@ -4,7 +4,7 @@ import type { ToolMap } from "./policy.js";
 import { z } from "zod";
 import { callStore } from "./callStore.js";
 import type { DataStore } from "../data.js";
-import type { OrganisationRec, ResearchItemRec } from "../types.js";
+import type { LinkedRef, OrganisationRec, PublicationRec, ResearchItemRec } from "../types.js";
 import { allowStructured } from "../exposure.js";
 import {
   READ_ONLY,
@@ -25,6 +25,7 @@ import {
 } from "./_shared.js";
 import { itemUrl } from "../urls.js";
 import { type KeywordQuery, keywordMatches, parseKeyword } from "../matching.js";
+import { newestFirst } from "../publicationQuery.js";
 import { fold } from "../text.js";
 import { duplicatePointer, publicFirst, publicNamesakeOf, withoutPrivateNamesakes } from "../namesakes.js";
 import { pastEndHint } from "./listHints.js";
@@ -180,6 +181,29 @@ function creditRole(org: OrganisationRec, it: ResearchItemRec): string | null {
   return credit?.role || null;
 }
 
+/** What an organisation can be to a publication. */
+const PUBLICATION_ROLES: [string, (p: PublicationRec) => (LinkedRef | null | undefined)[]][] = [
+  ["Publisher", (p) => [p.publisher_ref]], ["Degree-granting institution", (p) => p.degree_granting_institutions ?? []],
+  ["Funder", (p) => p.funders], ["Author", (p) => p.authors], ["Editor", (p) => p.editors],
+];
+const PUBLICATION_CAP = 25;
+
+/** The publications naming the organisation, newest first, each with what it was to them. Most
+ * publishers are in no project and on no item: their profile was empty without these. */
+function publicationsOf(store: DataStore, org: OrganisationRec): Record<string, unknown> {
+  const rows = store.publications.flatMap((p) => {
+    const roles = PUBLICATION_ROLES.filter(([, refs]) => refs(p).some((r) => r && (r.o_id === org.o_id || equalsCI(r.label, org.name))));
+    return roles.length ? [{ p, role: roles.map(([name]) => name).join(", ") }] : [];
+  }).sort((a, b) => newestFirst(a.p, b.p));
+  if (!rows.length) return {};
+  return {
+    publication_count: rows.length,
+    publications: rows.slice(0, PUBLICATION_CAP).map(({ p, role }) =>
+      ({ role, id: String(p.o_id), omeka_id: p.o_id, title: p.title, type: p.type, year: p.year, amira_url: itemUrl(p.o_id) })),
+    publications_truncated: rows.length > PUBLICATION_CAP || undefined,
+  };
+}
+
 /** Every word of a multi-word keyword occurs in the name or a variant; a quoted phrase literally (src/matching.ts).
  * The whole keyword used to be one substring, so "University Lagos" matched nothing. */
 const orgMatches = (o: OrganisationRec, keyword: KeywordQuery): boolean => keywordMatches(keyword, [o.name, ...(o.alt_names ?? [])]);
@@ -256,7 +280,7 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
     "get_institution",
     {
       title: "Get institution detail",
-      description: "Institution or group profile: identifiers, members, funded projects and credited items, with citation links.",
+      description: "Institution or group profile: identifiers, members, funded projects, credited items and publications, with citation links.",
       annotations: READ_ONLY,
       inputSchema: schemaOnce("get_institution:in", () => z.strictObject({
         name: textParam().optional().describe("Institution or group name, or an acronym"),
@@ -331,6 +355,7 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
         contributed_item_count: items.length,
         contributed_items: items.slice(0, 50).map((it) => ({ role: creditRole(record, it), ...itemRef(it) })),
         contributed_items_truncated: items.length > 50 || undefined,
+        ...publicationsOf(store, record),
         amira_url: itemUrl(record.o_id),
       });
     },

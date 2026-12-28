@@ -4,7 +4,7 @@ All 38 core tools are read-only. Results are compact JSON. Search/list tools ret
 `{ count, total_matches, offset, has_more, next_offset?, results[] }` (plus a `filters` echo of the
 filters you actually passed). Every tool clamps an excess `limit` and echoes `requested_limit` /
 `effective_limit`; a page that would exceed 40,000 characters stops early with `response_limited: true`
-(keep following `next_offset`). `search_research_items` adds `suggestions` (which filter to drop) and
+(keep following `next_offset`). `search_research_items` adds `also_by_subject` (items only a subject heading finds), `suggestions` (which filter to drop) and
 `did_you_mean` (stored place names) when a strict combination matches nothing. Errors are tool results
 with `isError` whose text is `{ error: { code, message, suggested_tool?, available_values? } }`.
 String arguments are trimmed; a blank optional filter is ignored. Typed ids work in both vocabularies
@@ -29,13 +29,13 @@ length only and not searched.
 | --- | --- | --- |
 | Understand the whole collection | `get_collection_overview` | No args. Counts (incl. podcasts/videos), breakdowns, content date range, snapshot freshness. Call first. |
 
-## Research items (the ~4,000 digitised artefacts)
+## Research items (~4,000, produced or documented by the projects)
 
 | Task | Tool | Key params |
 | --- | --- | --- |
 | Find items about a subject | `search_research_items` | `subject` (e.g. "Islam", "Architecture") — tags are merged into subjects |
 | Find items from a place | `search_research_items` | `location` — any level, a country OR a city (hierarchy-aware: "Nigeria" includes Lagos items); or `country` for the country level, exact name or alias ("Côte d'Ivoire" = "Ivory Coast"; "Niger" ≠ Nigeria) |
-| Find digitised items | `search_research_items` | `has_media=true`; summaries show `has_media` and `media_types` |
+| Find items with media files | `search_research_items` | `has_media=true`; summaries show `has_media` and `media_types` |
 | What's new | `search_research_items` | `added_since` / `modified_since` (ISO date) — record timestamps in AMIRA, not content dates |
 | Hand over a whole result set | `search_research_items` | `export=csv` or `jsonl` → a `resource_link` to read with `resources/read` |
 | Find items by a contributor | `search_research_items` | `contributor` (either name order) |
@@ -56,7 +56,7 @@ Filters are AND-combined and all optional. Default `limit` 20 (max 100).
 | Find projects | `search_projects` | `keyword`, `university`, `research_section`, `principal_investigator`, `member` (either name order), `institution` (funder) |
 | Full project detail | `get_project` | Omeka `id` (e.g. `37700`) or `project:37700` — item breakdown, items with media, top subjects, ten sample items |
 
-`item_count` distinguishes projects with digitised items from registry-only entries.
+`item_count` distinguishes projects with research items from registry-only entries.
 
 ## Research sections
 
@@ -71,7 +71,7 @@ Filters are AND-combined and all optional. Default `limit` 20 (max 100).
 | --- | --- | --- |
 | Search people | `search_persons` | `keyword` (either name order), `affiliation` |
 | Full person profile (project and section PI/member, contributor, author, podcast/video speaker, chronicler or person depicted) | `get_person` | `id` for exact identity, or a complete `name` (homonyms and fragments return candidates) — either order resolves to 'Surname, Forename'; adds `identifiers` (GND…) and `top_collaborators` |
-| List / detail institutions | `list_institutions` / `get_institution` | `keyword` / `name` or `id`; acronyms such as "UJKZ" resolve (get_institution also resolves groups) |
+| List / detail institutions | `list_institutions` / `get_institution` | `keyword` / `name` or `id`; acronyms such as "UJKZ" resolve (get_institution also resolves groups); the profile lists its projects, people, items and the newest 25 publications it published, funded, wrote or granted a degree for |
 | Africa Multiple partner institutions by category | `list_cluster_partners` | Optional `category` (`amrc`, `privileged`, `cooperation`, `global`) |
 | List research groups | `list_groups` | `keyword` |
 
@@ -110,7 +110,7 @@ read the numbers from the payload and cite as usual.
 | Full publication + citation export (full text opt-in) | `get_publication` | Omeka `id` or repository alias; `citation_format=bibtex` (default), `ris`, or `csl-json`; linked authors/editors/publisher/venue, conference details, page extent, access statements and thesis advisers. `include_fulltext=true` + `fulltext_offset`/`fulltext_max_chars` for extracted text (cap 25k chars/call) |
 | Export a filtered bibliography | `search_publications` | Simplest: `export=bibtex` (or `ris`, `csl-json`, `csv`, `jsonl`) returns one `resource_link` to the whole file. Inline alternative: `citation_format=…` replaces summaries with entries, max 25 records and 44,000 UTF-8 bytes per page; follow `next_offset` even when `count` is below the requested limit (`response_limited` marks byte-limited pages) |
 | Count publication types, years, languages, subjects, authors/editors or venues | `list_publication_facets` | `facet` plus the same filters as `search_publications`; counts cover the complete filtered corpus, not just a search page. One publication counts once per value; `missing_values` reports missing metadata |
-| Journals the cluster publishes in | `list_journals` | `keyword`; ranked by publication count, with ISSN + country; feed the title into the `venue` filter |
+| Journals the cluster publishes in | `list_journals` | `keyword`; ranked by publication count, with ISSN + country; feed `journal:ID` (that one journal) or the title into the `venue` filter |
 
 ## Podcasts, YouTube videos & Cluster Chronicles
 
@@ -118,7 +118,7 @@ read the numbers from the payload and cite as usual.
 | --- | --- | --- |
 | Find podcast episodes | `search_podcasts` | `keyword`, `series`, `person`, `language`, year range; results carry `date_status` and `duration` |
 | One episode (transcript opt-in) | `get_podcast` | `id` (from search, or `podcast:ID`); duration, audio file, `transcript_generated_by` (the model that transcribed it); `include_transcript=true` + `transcript_offset`/`transcript_max_chars` for the text |
-| Find Cluster Chronicles works (writer-in-residence) | `search_chronicles` | `person` (chronicler, other credit or person depicted), `form` (essay, poem, still image, event, video), `year_from`/`year_to`, `subject`, `place` (any level, or a literal venue), `language`, `keyword` (text hits carry `matched_in: "text"` + `text_snippet`) |
+| Find Cluster Chronicles works (writer-in-residence) | `search_chronicles` | `person` (chronicler, other credit or person depicted), `form` (essay, poem, still image, event, video), `year_from`/`year_to`, `subject`, `place` (any level, or a literal venue), `language`, `keyword` (text hits carry `matched_in: "text"` + `text_snippet`). `people`, on the first page, says who made the works found |
 | One chronicle (text opt-in) | `get_chronicle` | `id` (from search, or `chronicle:ID`); credits with roles, `depicts`, subjects/places (literal ones have `amira_url: null`), `related` works/videos/podcasts as typed ids, media, `abstract_ai_generated` + `abstract_generated_by`; `include_text=true` + `text_offset`/`text_max_chars` for the text |
 | Find videos — incl. INSIDE transcripts | `search_videos` | `keyword` (transcript hits flagged `matched_in` + a `transcript_snippet`), `playlist`, `speaker`, `language`, year range |
 | One video (transcript opt-in) | `get_video` | `id` (from search; string or number both work); `include_transcript=true` to include it, paged via `transcript_offset`/`transcript_max_chars` (cap 25k chars/call) |
@@ -137,7 +137,7 @@ re-run a search in a second spelling.
 
 | Task | Tool | Key params |
 | --- | --- | --- |
-| What connects to X? | `find_related` | `entity_type` (subject/location/person/project) + `value`; a person is a full name or `person:<id>` (a surname shared by several people returns their ids) |
+| What connects to X? | `find_related` | `entity_type` (subject/location/person/project) + `value`; a person is a full name or `person:<id>` (a surname shared by several people returns their ids), and the projects they lead or belong to come with it |
 | What themes does the collection fall into? | `get_semantic_map` | No arguments: the groups (largest first) with size, `by_type`, `top_subjects`, `top_countries`, `top_projects` and `closest_to_centre`; `group` lists one group's records (nearest the centre first, `types` to narrow); `id` finds the group a record falls in, with its `rank_in_group`. Groups are unnamed and renumbered per build |
 | What surrounds this record, by meaning? | `find_related` | `entity_type=record`, `value` = an `omeka_id` or typed id: its 20 closest records by meaning, of any type, stand in for the matched set; `related_*` counts what they share, per corpus (`research_item_count`, `publication_count`, `video_count`, `podcast_count`, `chronicle_count`, `project_count`, `section_count`) |
 | Which ILAM articles are closest in content? | `find_related` | `entity_type=research_item`, `value` = an *African Music* article id: its closest articles by full text (`closest_in_content`), with what they share in the `related_*` lists |

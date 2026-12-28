@@ -46,7 +46,7 @@ Both `search_publications` and `list_publication_facets` accept the same filters
 | `subject` | Partial subject heading |
 | `language` | Name or ISO code, including `fr`, `fra`, `fre` |
 | `type` | Exact type from the type facet |
-| `venue` | Partial journal/book title |
+| `venue` | Partial journal/book title, or `journal:ID` for that one journal (`publication:ID` for the chapters of a book) |
 | `has_fulltext` | Whether extracted text exists; `false` is also supported |
 | `year_from`, `year_to` | Inclusive publication-year range |
 | `added_since` | Added to AMIRA on or after this ISO date (`2026-09-01`) |

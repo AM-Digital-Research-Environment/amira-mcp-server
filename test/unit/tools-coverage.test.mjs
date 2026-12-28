@@ -63,6 +63,18 @@ test("get_institution: partner category from an isPartOf link; groups get item c
   });
 });
 
+test("get_institution: the publications it published, funded, wrote or granted a degree for, newest first", async () => {
+  const profile = await call("get_institution", { name: "Fixture Press" });
+  const row = (role, p) => ({ role, id: String(p.o_id), omeka_id: p.o_id, title: p.title, type: p.type, year: p.year, amira_url: url(p.o_id) });
+  const [article, paper] = d.publications;
+  assert.equal(profile.publication_count, 2);
+  // One publication, two roles: named once.
+  assert.deepEqual(profile.publications, [row("Publisher, Funder", article), row("Degree-granting institution", paper)]);
+  assert.equal(profile.publications_truncated, undefined);
+  // Without any, the profile says nothing about publications.
+  assert.ok(!("publications" in UJKZ) && !("publication_count" in (await call("get_institution", { id: 202 }))));
+});
+
 test("get_institution: not_found and missing_entity are text-only errors", async () => {
   for (const args of [{ name: "Nowhere University" }, { id: 999999 }, { id: "organisation:abc" }]) {
     const error = await errorOf("get_institution", args);
@@ -83,7 +95,7 @@ test("get_institution: not_found and missing_entity are text-only errors", async
 test("list_institutions: rows, acronym/variant keyword, pagination and limit clamp", async () => {
   const all = await call("list_institutions");
   assert.deepEqual(all, {
-    count: 3, total_matches: 3, offset: 0, has_more: false,
+    count: 4, total_matches: 4, offset: 0, has_more: false,
     results: [
       { name: "University of Bayreuth", id: "200", omeka_id: 200, name_variants: ["UBT"], project_count: 1,
         partner_categories: ["Africa Multiple Research Centres"], latitude: 49.94, longitude: 11.58, amira_url: url(200) },
@@ -91,6 +103,7 @@ test("list_institutions: rows, acronym/variant keyword, pagination and limit cla
         partner_categories: ["Africa Multiple Research Centres"], latitude: 12.37, longitude: -1.5, amira_url: url(202) },
       { name: "Center for Afro-Oriental Studies", id: "203", omeka_id: 203, name_variants: ["CEAO"], project_count: 0,
         partner_categories: ["Privileged partner"], amira_url: url(203) },
+      { name: "Fixture Press", id: "204", omeka_id: 204, project_count: 0, amira_url: url(204) },
     ],
   });
   for (const [keyword, expected] of [["ujkz", [202]], ["ceao", [203]], ["UBT", [200]], ["Ki-Zerbo", [202]],
@@ -102,9 +115,9 @@ test("list_institutions: rows, acronym/variant keyword, pagination and limit cla
   const first = await call("list_institutions", { limit: 1 });
   assert.deepEqual([first.count, first.has_more, first.next_offset], [1, true, 1]);
   const last = await call("list_institutions", { limit: 1, offset: 2 });
-  assert.deepEqual([omekaIds(last), last.has_more, last.next_offset], [[203], false, undefined]);
+  assert.deepEqual([omekaIds(last), last.has_more, last.next_offset], [[203], true, 3]);
   const clamped = await call("list_institutions", { limit: 500 });
-  assert.deepEqual([clamped.requested_limit, clamped.effective_limit, clamped.count], [500, 200, 3]);
+  assert.deepEqual([clamped.requested_limit, clamped.effective_limit, clamped.count], [500, 200, 4]);
   assert.equal((await call("list_institutions", { limit: 200 })).requested_limit, undefined, "an honoured limit is not echoed");
 });
 
@@ -291,13 +304,20 @@ test("search_projects research_section should match the section a project links 
     assert.deepEqual(omekaIds(await call("search_projects", { research_section: "section:400" })), [300, 302]);
   });
 
+/** The contact of a project whose only principal investigator is this person. */
+const askThese = (name, id) => ({
+  ask: [{ name, role: "Principal investigator", amira_url: url(id) }],
+  note: "Write to these people about the material or, if nobody replies, to the DRE (africamultiple-digital@uni-bayreuth.de). " +
+    "Not to the institution that keeps it: it does not answer requests.",
+});
+
 test("get_project: detail, sample items, media count, every id form", async () => {
   const p300 = {
     id: "300", omeka_id: 300, name: "Fixture Art Worlds", university: "University of Bayreuth",
     research_sections: ["Arts & Aesthetics"], principal_investigators: ["Beier, Ulli"], members: ["Fendler, Ute"],
     principal_investigator_refs: [ref("Beier, Ulli", 100)], member_refs: [ref("Fendler, Ute", 101)],
     funded_by: ["University of Bayreuth"], description: "A fixture project about art worlds.",
-    date: { start: "2019-06-01", end: "2022-05-31" }, website: null, item_count: 2, items_with_media: 1,
+    date: { start: "2019-06-01", end: "2022-05-31" }, website: null, access_contact: askThese("Beier, Ulli", 100), item_count: 2, items_with_media: 1,
     items_by_resource_type: { Image: 2 },
     top_subjects: [{ subject: "Islam", item_count: 2 }, { subject: "Architecture", item_count: 1 }],
     sample_items: [itemRef(500, "Yoruba Architecture Study", "Image", "2013"), itemRef(501, "Mosque Photograph Series", "Image", "1955–1968")],
@@ -311,7 +331,7 @@ test("get_project: detail, sample items, media count, every id form", async () =
     research_sections: ["Arts and Aesthetics (renamed)", "Knowledges"], principal_investigators: ["Kaboré, Awa"],
     members: ["Beier, Ulli"], principal_investigator_refs: [ref("Kaboré, Awa", 102)], member_refs: [ref("Beier, Ulli", 100)],
     funded_by: ["Université Joseph Ki-Zerbo"], description: "Urban soundscapes of Ouagadougou.",
-    date: { start: "2021-01-01", end: null }, website: "https://example.org/osa", item_count: 1, items_with_media: 1,
+    date: { start: "2021-01-01", end: null }, website: "https://example.org/osa", access_contact: askThese("Kaboré, Awa", 102), item_count: 1, items_with_media: 1,
     items_by_resource_type: { Sound: 1 }, top_subjects: [{ subject: "Music", item_count: 1 }],
     sample_items: [itemRef(504, "Ouagadougou Street Recording", "Sound", "2021")], amira_url: url(302),
   });
@@ -495,7 +515,7 @@ test("get_podcast: detail, every id form, transcript windowing, media, generated
   const p530 = {
     id: "530", omeka_id: 530, title: "Fixture Conversations Episode 1", episode: 1, date: "2021-03-01", date_status: "published",
     duration: null, abstract: "Talking about research.", series: { title: "Cluster Conversations", amira_url: url(555) },
-    people: [{ name: "Fendler, Ute", role: "Speaker" }], languages: ["English"], url: "https://example.org/podcast/1", media: [],
+    people: [{ name: "Fendler, Ute", role: "Speaker", amira_url: url(101) }], languages: ["English"], url: "https://example.org/podcast/1", media: [],
     has_transcript: true, transcript_length: transcript.length,
     transcript_hint: "Set include_transcript=true for the text (page long ones with transcript_offset / transcript_max_chars).",
     amira_url: url(530),
@@ -515,7 +535,7 @@ test("get_podcast: detail, every id form, transcript windowing, media, generated
   assert.deepEqual(await call("get_podcast", { id: "podcast:531" }), {
     id: "531", omeka_id: 531, title: "Fixture Conversations Episode 2", episode: 2, date: "2099-01-01", date_status: "scheduled",
     duration: "PT42M", abstract: "A scheduled episode.", series: { title: "Cluster Conversations", amira_url: url(555) },
-    people: [{ name: "Kaboré, Awa", role: "Host", affiliation_at_time: "Université Joseph Ki-Zerbo" }], languages: ["French"],
+    people: [{ name: "Kaboré, Awa", role: "Host", affiliation_at_time: "Université Joseph Ki-Zerbo", amira_url: url(102) }], languages: ["French"],
     url: "https://example.org/podcast/2", media: [{ type: "audio/mpeg", url: "https://example.org/ep2.mp3", size: 4096 }],
     iiif_manifest: `${SITE}/iiif/3/531/manifest`,
     transcript_generated_by: { name: "Whisper large-v3", amira_url: url(777) },
@@ -529,4 +549,10 @@ test("get_podcast: detail, every id form, transcript windowing, media, generated
   }
   const wrongKind = await errorOf("get_podcast", { id: "video:540" });
   assert.deepEqual([wrongKind.code, wrongKind.suggested_tool], ["not_found", "get_video"]);
+});
+
+test("get_video: speakers as names, and as links to their records", async () => {
+  const video = await call("get_video", { id: 542 });
+  assert.deepEqual(video.speakers, ["Kaboré, Awa", "Fendler, Ute", "Diallo, Mariam"]);
+  assert.deepEqual(video.speaker_refs, [ref("Kaboré, Awa", 102), ref("Fendler, Ute", 101), { label: "Diallo, Mariam", omeka_id: null, amira_url: null }]);
 });

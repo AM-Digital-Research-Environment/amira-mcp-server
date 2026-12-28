@@ -146,7 +146,7 @@ function render(payload) {
     "<h1>Research sections by funding phase</h1>" +
     '<p class="sub">' +
     plotted +
-    " sections plotted; the number at the end of each row is its digitised item count." +
+    " sections plotted; the number at the end of each row is its research item count." +
     tail +
     "</p>" +
     '<div class="chart" id="sections-chart"></div>' +

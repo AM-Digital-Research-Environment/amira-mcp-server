@@ -28,10 +28,12 @@ import {
   capText,
   CHARACTER_LIMIT,
   creditLabel,
+  creditLinks,
   dateStatus,
   errorResult,
   limitParam,
   refLabels,
+  refLinks,
   textParam,
   textResult,
   textWindowAppend,
@@ -44,6 +46,10 @@ import {
   type ReplyFor,
 } from "./_shared.js";
 import { itemUrl } from "../urls.js";
+import { publicationCitation } from "../publicationCitation.js";
+import { accessContact } from "../accessContact.js";
+import { itemCitation } from "../collections.js";
+import type { Contributor } from "../types.js";
 import { parseTypedId } from "../typedIds.js";
 import { detailToolOf, findRecord, isStoredKind, RECORD_KINDS, recordByOId, type RecordTypes } from "../recordKinds.js";
 import { otherKindOfOId, toolForKind, wrongKindMessage } from "./records.js";
@@ -74,6 +80,10 @@ function placeWithCountry(store: DataStore, label: string, oId: number | null): 
 // textWindowAppend helper, so the opt-in + offset/max paging contract is the
 // same here as in get_video / get_podcast / get_publication (the v1.4.2 fix,
 // now enforced by construction).
+
+/** Credits with the link to each person: without it, a client links a name to the record that names it. */
+const creditedPeople = (credits: Contributor[]) =>
+  credits.map((c) => ({ name: c.name, role: c.role, ...(c.o_id != null ? { amira_url: itemUrl(c.o_id) } : {}) }));
 
 type DocLine = string | null | undefined | false;
 
@@ -145,6 +155,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
       desc && it.toc ? `\nTable of contents:\n${it.toc}` : null,
     );
     const { text: body, truncated } = capText(text, opts.maxChars);
+    const cite = itemCitation(store, it, "bibtex");
     return {
       id,
       title: it.title,
@@ -160,8 +171,15 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
           ? {
               university: UNIVERSITY_LABELS[it.university],
               project_omeka_id: project?.o_id ?? null,
+              project_amira_url: project ? itemUrl(project.o_id) : null,
+              contributors: creditedPeople(it.contributors),
               subjects: refLabels(it.subjects),
               places: it.places.map((p) => p.label),
+              access_rights: it.access_rights,
+              license: it.license,
+              access_contact: accessContact(project),
+              generated_citation: cite.citation,
+              [cite.field]: cite.export,
             }
           : {}),
         has_media: it.has_media,
@@ -197,6 +215,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
         opts: { include: opts.includeFulltext, offset: opts.fulltextOffset, maxChars: opts.fulltextMaxChars },
       },
     );
+    const entry = publicationCitation(p, "bibtex");
     return {
       id,
       title: p.title,
@@ -211,8 +230,14 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
         ...(struct
           ? {
               authors: refLabels(p.authors),
+              author_refs: refLinks(p.authors),
+              editor_refs: refLinks(p.editors),
               venue: p.venue,
               ...(p.venue_ref?.o_id != null ? { venue_amira_url: itemUrl(p.venue_ref.o_id) } : {}),
+              access_rights: p.access_rights,
+              license: p.license,
+              license_url: p.license_url,
+              [entry.field]: entry.export,
             }
           : {}),
         doi: p.doi,
@@ -254,7 +279,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
         amira_url: itemUrl(v.o_id),
         date: v.date,
         date_status: dateStatus(v.date),
-        ...(struct ? { playlists: refLabels(v.playlists), speakers: v.speakers.map((c) => c.name) } : {}),
+        ...(struct ? { playlists: refLabels(v.playlists), speakers: v.speakers.map((c) => c.name), speaker_refs: creditLinks(v.speakers) } : {}),
         watch_url: v.url,
         ...tw,
         truncated: truncated || undefined,
@@ -291,7 +316,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
         kind: "podcast",
         omeka_id: p.o_id,
         amira_url: itemUrl(p.o_id),
-        ...(struct ? { series: p.series?.label ?? null } : {}),
+        ...(struct ? { series: p.series?.label ?? null, people: creditedPeople(p.people) } : {}),
         episode: p.episode,
         date: p.date,
         date_status: dateStatus(p.date),
@@ -313,7 +338,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
       struct && refLabels(p.members).length ? `Members: ${refLabels(p.members).join("; ")}` : null,
       struct && refLabels(p.funded_by).length ? `Funded by: ${refLabels(p.funded_by).join("; ")}` : null,
       p.date.start || p.date.end ? `Dates: ${[p.date.start, p.date.end].filter(Boolean).join(" – ")}` : null,
-      itemCount ? `Digitised items: ${itemCount}` : null,
+      itemCount ? `Research items: ${itemCount}` : null,
       desc && p.description ? `\nDescription:\n${p.description}` : null,
     );
     const { text: body, truncated } = capText(text, opts.maxChars);
@@ -326,7 +351,16 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
         kind: "project",
         omeka_id: p.o_id,
         amira_url: itemUrl(p.o_id),
-        ...(struct ? { university: UNIVERSITY_LABELS[p.university], research_sections: refLabels(p.sections) } : {}),
+        ...(struct
+          ? {
+              university: UNIVERSITY_LABELS[p.university],
+              research_sections: refLabels(p.sections),
+              research_section_refs: refLinks(p.sections),
+              principal_investigator_refs: refLinks(p.pis),
+              member_refs: refLinks(p.members),
+              access_contact: accessContact(p),
+            }
+          : {}),
         item_count: itemCount,
         truncated: truncated || undefined,
       }),
@@ -348,7 +382,8 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
       title: s.name,
       text: body,
       url: itemUrl(s.o_id),
-      metadata: compact({ kind: "research_section", omeka_id: s.o_id, amira_url: itemUrl(s.o_id), dates: s.date, truncated: truncated || undefined }),
+      metadata: compact({ kind: "research_section", omeka_id: s.o_id, amira_url: itemUrl(s.o_id), dates: s.date,
+        ...(struct ? { principal_investigator_refs: refLinks(s.pis) } : {}), truncated: truncated || undefined }),
     };
   },
 };
@@ -472,7 +507,7 @@ export function registerOpenAITools(server: Server, tools: ToolMap): void {
     "fetch",
     {
       title: "Fetch one AMIRA record",
-      description: "Read a typed search result as a cited document. Full text/transcripts are opt-in and pageable; metadata and text respect exposure policy. Unknown ID returns an error.",
+      description: "Read a typed search result as a cited document; metadata gives rights, a citation and linked names. Full text/transcripts are opt-in and pageable; metadata and text respect exposure policy. Unknown ID returns an error.",
       annotations: READ_ONLY,
       inputSchema: schemaOnce("fetch:in", () => z.strictObject({
         id: textParam()

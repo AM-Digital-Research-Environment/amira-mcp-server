@@ -66,6 +66,7 @@ export function buildFixture(schemaVersion) {
         name: "Fixture Music Library",
         description: null,
         sections: [{ label: "External", o_id: 401 }],
+        access_contacts: [{ label: "Fendler, Ute", o_id: 101 }],
         pis: [],
         members: [],
         funded_by: [],

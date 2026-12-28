@@ -22,6 +22,15 @@ test("tools/list carries no zod safe-integer bounds", async () => {
   assert.equal(json.includes(String(Number.MIN_SAFE_INTEGER)), false);
 });
 
+test("research items are never called archival or digitised: most are metadata only", async () => {
+  const [{ tools }, { prompts }, { resources }] = await Promise.all([conn.client.listTools(), conn.client.listPrompts(), conn.client.listResources()]);
+  const texts = [JSON.stringify({ tools, prompts, resources }), lib.INSTRUCTIONS, lib.curatorInstructions()];
+  for (const { uri } of resources.filter((r) => /^skill:|dataset/.test(r.uri))) {
+    texts.push((await conn.client.readResource({ uri })).contents[0].text);
+  }
+  for (const text of texts) assert.doesNotMatch(text, /archival|digiti[sz]ed (?:research )?(?:items?|artefacts?|material|collections?)/i);
+});
+
 test("structured content travels only for an output schema or an app", async () => {
   const { tools } = await conn.client.listTools();
   const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));

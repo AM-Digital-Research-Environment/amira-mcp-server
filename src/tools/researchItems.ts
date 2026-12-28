@@ -1,7 +1,7 @@
 import { schemaOnce } from "./schemaOnce.js";
 import { recordArg } from "./records.js";
 import type { ToolMap } from "./policy.js";
-import { isoDate, researchFilterError, selectResearchItems } from "../researchItemQuery.js";
+import { isoDate, researchFilterError, selectResearchItems, type ResearchFilters } from "../researchItemQuery.js";
 import { z } from "zod";
 import { includeSimilarSchema, similarBlock } from "./similar.js";
 import type { ResearchItemRec } from "../types.js";
@@ -11,11 +11,14 @@ import {
   READ_ONLY,
   capOffset,
   capText,
+  containsCI,
   emptyExportHint,
   emptySearchHint,
+  equalsCI,
   errorResult,
   filtersEcho,
   idParam,
+  itemRef,
   itemSummary,
   limitParam,
   offsetParam,
@@ -28,10 +31,10 @@ import {
   type Server,
 } from "./_shared.js";
 import { iiifManifestUrl, itemUrl, itemUrlOrNull } from "../urls.js";
-import { collectionFields, collectionsOfItem } from "../collections.js";
+import { accessContact } from "../accessContact.js";
+import { collectionFields, collectionsOfItem, itemCitation } from "../collections.js";
 import { allowDescriptive, allowStructured } from "../exposure.js";
 import { guidanceEnabled } from "../guidance.js";
-import { generateItemCitation } from "../citation.js";
 import { stripTypedId } from "../typedIds.js";
 import { exportLink, EXPORT_FORMATS } from "../resources.js";
 import { matchSnippet, placeAliases } from "../matching.js";
@@ -41,6 +44,32 @@ import {
 } from "../fulltextMaps.js";
 
 const SEARCH_LIMIT = limitParam(20, 100);
+const MAX_HEADING_WORDS = 4;
+
+/** `keyword` does not read subject headings: "manuscripts" is in no title or description, and the
+ * heading of 395 items. An empty or short result then reads as if AMIRA held nothing more. */
+function alsoBySubject(store: DataStore, { keyword, ...others }: ResearchFilters, found: ResearchItemRec[]) {
+  let subject = keyword?.replace(/["“”]/g, "").trim();
+  if (!subject || !allowStructured() || (others.subject && equalsCI(others.subject, subject))) return {};
+  const listed = new Set(found);
+  const rest = selectResearchItems(store, others).filtered.filter((it) => !listed.has(it));
+  const under = (heading: string) => new Set(selectResearchItems(store, { subject: heading }).filtered);
+  const headed = under(subject);
+  let items = rest.filter((it) => headed.has(it));
+  const words = subject.split(/\s+/).filter((w) => w.length > 3);
+  if (!items.length && words.length > 1 && words.length <= MAX_HEADING_WORDS) {
+    // "early modern manuscripts" is two headings: the items under both, and the rarer one to call with.
+    const [rarest, ...more] = words.map((word) => ({ word, items: under(word) })).sort((a, b) => a.items.size - b.items.size);
+    items = rest.filter((it) => rarest!.items.has(it) && more.every((m) => m.items.has(it)));
+    subject = items[0]?.subjects.find((s) => containsCI(s.label, rarest!.word))?.label ?? rarest!.word;
+  }
+  if (!items.length) return {};
+  // Records and not only their number: models passed over the number.
+  const examples = [...new Map(items.map((it) => [it.title, it])).values()].slice(0, 5)
+    .map((it) => ({ ...itemRef(it), project: store.projectOf(it)?.name ?? null }));
+  return { also_by_subject: { subject, items: items.length,
+    hint: "These match by subject heading, which keyword does not read. Call again with this subject and no keyword to list them.", examples } };
+}
 
 export function registerResearchItemTools(server: Server, tools: ToolMap): void {
   // === search_research_items ================================================
@@ -48,7 +77,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
     "search_research_items",
     {
       title: "Search research items",
-      description: "Search digitised archival research items (artefacts, photos, audio, texts, maps). AND filters; empty hits suggest relaxations. export links all matches as a file.",
+      description: "Search the projects' research items (texts, images, film, audio): mostly metadata, some with media. AND filters; empty hits suggest relaxations. export links all matches as a file.",
       annotations: READ_ONLY,
       inputSchema: schemaOnce("search_research_items:in", () => z.strictObject({
         keyword: textParam().optional()
@@ -72,7 +101,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
           .describe("ILAM African Music articles whose full text names this country 3+ times"),
         year_from: z.number().int().min(0).max(2200).optional().describe("Keep items whose content dates overlap from this year"),
         year_to: z.number().int().min(0).max(2200).optional().describe("Keep items whose content dates overlap up to this year"),
-        has_media: z.boolean().optional().describe("true: only items with digitised files"),
+        has_media: z.boolean().optional().describe("true: only items with media files"),
         added_since: isoDate.optional().describe("Added to AMIRA on or after this ISO date"),
         modified_since: isoDate.optional().describe("Changed on or after this ISO date"),
         export: z.enum(EXPORT_FORMATS.research_items).optional().describe("Return a file link instead of rows"),
@@ -114,6 +143,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
           ...filtersEcho(filters),
           ...(suggestions && guided ? { suggestions } : {}),
           ...(did_you_mean && guided ? { did_you_mean } : {}),
+          ...(guided && !offset ? alsoBySubject(store, filters, filtered) : {}),
         }),
         ...emptySearchHint(filtered.length, filters),
       });
@@ -125,7 +155,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
     "get_research_item",
     {
       title: "Get research item detail",
-      description: "Research-item metadata, linked entities, rights, media files, IIIF manifest and a generated citation (BibTeX/RIS/CSL-JSON). Long fields cap at 25,000 characters.",
+      description: "Research-item metadata, linked entities, rights, access contact, media files, IIIF manifest and generated citation (BibTeX/RIS/CSL-JSON). Long fields cap at 25,000 characters.",
       annotations: READ_ONLY,
       inputSchema: schemaOnce("get_research_item:in", () => z.strictObject({
         id: idParam(1000)
@@ -153,16 +183,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
       if ("error" in found) return found.error;
       const it = found.record;
       const project = store.projectOf(it);
-      // The citation names the collection the item is filed under: a real
-      // item-set title only, never the project name standing in for one.
-      const cite = generateItemCitation(
-        it,
-        {
-          collection: collectionsOfItem(store, it).flatMap((c) => c.sets.map((s) => s.title))[0] ?? null,
-          project: project?.name ?? null,
-        },
-        citation_format ?? "bibtex",
-      );
+      const cite = itemCitation(store, it, citation_format ?? "bibtex");
       const description = allowDescriptive() && it.description ? capText(it.description) : null;
       const abstract = allowDescriptive() && it.abstract ? capText(it.abstract) : null;
       const toc = allowDescriptive() && it.toc ? capText(it.toc) : null;
@@ -211,6 +232,7 @@ export function registerResearchItemTools(server: Server, tools: ToolMap): void 
           : {}),
         access_rights: it.access_rights,
         license: it.license,
+        ...(allowStructured() ? { access_contact: accessContact(project) } : {}),
         identifiers: it.typed_identifiers?.length ? it.typed_identifiers : it.identifiers.map((value) => ({ value, type: null })),
         doi: it.doi,
         external_urls: it.urls,

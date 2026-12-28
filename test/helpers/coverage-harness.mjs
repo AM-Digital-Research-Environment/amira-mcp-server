@@ -38,6 +38,13 @@ d.organisations.push(
   { o_id: 203, name: "Center for Afro-Oriental Studies", kind: "institution", part_of: [{ label: "Privileged partner", o_id: 39073 }],
     latitude: null, longitude: null, wikidata: null, alt_names: ["CEAO"], identifiers: [] },
 );
+// Known to AMIRA through publications only: no project, person or item names it.
+d.organisations.push({ o_id: 204, name: "Fixture Press", kind: "institution", part_of: [], latitude: null, longitude: null, wikidata: null,
+  alt_names: [], identifiers: [] });
+Object.assign(d.publications[0], { publisher: "Fixture Press", publisher_ref: { label: "Fixture Press", o_id: 204 },
+  funders: [...d.publications[0].funders, { label: "Fixture Press", o_id: 204 }],
+  access_rights: ["Open access"], license: "CC BY 4.0", license_url: "https://creativecommons.org/licenses/by/4.0/" });
+d.publications[1].degree_granting_institutions = [{ label: "Fixture Press", o_id: 204 }];
 d.research_sections.push({
   o_id: 402, name: "Knowledges", description: KNOWLEDGES_DESCRIPTION, date: { start: "2026-01-01", end: "2032-12-31" },
   pis: [], members: [{ label: "Kaboré, Awa", o_id: 102 }], spokesperson: "Kaboré, Awa", url: "https://example.org/knowledges",

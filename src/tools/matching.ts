@@ -5,6 +5,7 @@ export {
   brief,
   containsCI,
   creditLabel,
+  creditLinks,
   dateStatus,
   equalsCI,
   matchSnippet,

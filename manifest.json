@@ -61,7 +61,7 @@
     },
     {
       "name": "search_research_items",
-      "description": "Search digitised research items by keyword (every word must match), subject, place, country, contributor, project, section, language, years, media and date added. Can return a CSV/JSONL export link."
+      "description": "Search research items by keyword (every word must match), subject, place, country, contributor, project, section, language, years, media and date added. Can return a CSV/JSONL export link."
     },
     {
       "name": "get_research_item",
@@ -97,7 +97,7 @@
     },
     {
       "name": "get_institution",
-      "description": "Profile of an institution or group, by name, acronym or id: identifiers, members, funded projects and credited items."
+      "description": "Profile of an institution or group, by name, acronym or id: identifiers, members, funded projects, credited items and publications."
     },
     {
       "name": "list_cluster_partners",

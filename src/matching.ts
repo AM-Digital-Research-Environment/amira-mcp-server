@@ -80,6 +80,9 @@ export class RefTally {
 export const refLinks = (refs: LinkedRef[] | undefined) =>
   (refs ?? []).map((r) => ({ label: r.label, omeka_id: r.o_id, amira_url: itemUrlOrNull(r.o_id) }));
 
+/** `refLinks` for credited people. */
+export const creditLinks = (credits: { name: string; o_id: number | null }[]) => refLinks(credits.map((c) => ({ label: c.name, o_id: c.o_id })));
+
 /** A credit as one label: "Name (role)", or the name alone without a role. */
 export const creditLabel = (c: { name: string; role?: string | null }): string => (c.role ? `${c.name} (${c.role})` : c.name);
 
