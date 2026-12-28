@@ -19,6 +19,7 @@ import {
   READ_ONLY,
   capOffset,
   containsCI,
+  creditLinks,
   dateStatus,
   emptySearchHint,
   errorResult,
@@ -254,7 +255,8 @@ export function registerMediaTools(server: Server, tools: ToolMap): void {
     head: (p) => ({ episode: p.episode, date: p.date, date_status: dateStatus(p.date), duration: p.duration ?? null }),
     structured: (p) => ({
       series: p.series ? { title: p.series.label, amira_url: itemUrlOrNull(p.series.o_id) } : null,
-      people: p.people.map((c) => ({ name: c.name, role: c.role, ...(c.affiliation ? { affiliation_at_time: c.affiliation.label } : {}) })),
+      people: p.people.map((c) => ({ name: c.name, role: c.role, ...(c.affiliation ? { affiliation_at_time: c.affiliation.label } : {}),
+        ...(c.o_id != null ? { amira_url: itemUrl(c.o_id) } : {}) })),
       languages: refLabels(p.languages),
     }),
     media: (p) => ({ media: mediaList(p.media), ...(p.media?.length ? { iiif_manifest: iiifManifestUrl(p.o_id) } : {}) }),
@@ -287,6 +289,7 @@ export function registerMediaTools(server: Server, tools: ToolMap): void {
     structured: (v) => ({
       playlists: v.playlists.map((p) => ({ title: p.label, amira_url: itemUrlOrNull(p.o_id) })),
       speakers: v.speakers.map((c) => c.name),
+      speaker_refs: creditLinks(v.speakers),
       languages: refLabels(v.languages),
     }),
     media: (v) => ({ thumbnail: v.thumbnail ?? null }),

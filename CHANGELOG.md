@@ -24,6 +24,12 @@ force and what comes next.
   them. Words that are several headings ("early modern manuscripts") count too.
 - **`venue` takes the id of a journal or book.** `venue: "journal:44972"` gives
   the one article in "Religion", a title that is part of 15 others.
+- **People come with their links.** `get_podcast` gives each person's
+  `amira_url` and `get_video` adds `speaker_refs`. Without them a model linked a
+  speaker's name to the recording.
+- **`search_chronicles` says who made the works found:** `people` gives each
+  person's roles, number of works and `amira_url`. The rows give names only, so
+  an answer on the writers in residence could link none of them.
 - **Quoted phrases match across a line break.** Full texts break lines inside
   phrases, so "oral history" missed "oral" at the end of one line and "history"
   at the start of the next. Every earlier match remains.

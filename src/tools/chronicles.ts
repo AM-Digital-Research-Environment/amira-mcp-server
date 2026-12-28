@@ -61,6 +61,8 @@ function formMatches(c: ChronicleRec, value: string): boolean {
 }
 
 const LIMIT = limitParam(20, 100);
+/** Of the people credited in the works found: 12 for the whole collection in December 2026. */
+const PEOPLE_SHOWN = 20;
 
 /** Search arguments, as the schema below parses them. */
 interface SearchArgs {
@@ -85,6 +87,21 @@ function chronicleDidYouMean(store: DataStore, args: SearchArgs): { filter: stri
     if (values.length) out.push({ filter: "language", values });
   }
   return out;
+}
+
+/** Who made or took part in the works found, most works first: the rows give names only, without the person's record. */
+function peopleBehind(found: ChronicleRec[]): Record<string, unknown>[] {
+  const people = new Map<number | string, { name: string; o_id: number | null; roles: Set<string>; works: Set<number> }>();
+  for (const c of found) {
+    for (const { name, o_id, role } of c.people) {
+      const person = people.get(o_id ?? name) ?? { name, o_id, roles: new Set(), works: new Set() };
+      people.set(o_id ?? name, person);
+      person.roles.add(role);
+      person.works.add(c.o_id);
+    }
+  }
+  return [...people.values()].sort((a, b) => b.works.size - a.works.size || a.name.localeCompare(b.name)).slice(0, PEOPLE_SHOWN)
+    .map((p) => ({ name: p.name, roles: [...p.roles], works: p.works.size, amira_url: itemUrlOrNull(p.o_id) }));
 }
 
 /** Curator mode: `has_restricted_text` when the work's text is private (absent in public mode). */
@@ -171,7 +188,8 @@ export function registerChronicleTools(server: Server, tools: ToolMap): void {
           : restrictedOnly.has(c.o_id) && keyword
             ? { ...summary(c), matched_in: "restricted_text", text_snippet: matchSnippet(c.restricted?.fulltext, keyword) }
             : summary(c),
-        { ...echo, ...filtersEcho(args as Record<string, unknown>), ...(didYouMean.length ? { did_you_mean: didYouMean } : {}) });
+        { ...echo, ...filtersEcho(args as Record<string, unknown>), ...(didYouMean.length ? { did_you_mean: didYouMean } : {}),
+          ...(filtered.length && !offset && allowStructured() ? { people: peopleBehind(filtered) } : {}) });
       return textResult({ ...page, ...emptySearchHint(filtered.length, args as Record<string, unknown>), ...pastEndHint(page) });
     },
   );

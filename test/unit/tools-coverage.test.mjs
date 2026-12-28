@@ -495,7 +495,7 @@ test("get_podcast: detail, every id form, transcript windowing, media, generated
   const p530 = {
     id: "530", omeka_id: 530, title: "Fixture Conversations Episode 1", episode: 1, date: "2021-03-01", date_status: "published",
     duration: null, abstract: "Talking about research.", series: { title: "Cluster Conversations", amira_url: url(555) },
-    people: [{ name: "Fendler, Ute", role: "Speaker" }], languages: ["English"], url: "https://example.org/podcast/1", media: [],
+    people: [{ name: "Fendler, Ute", role: "Speaker", amira_url: url(101) }], languages: ["English"], url: "https://example.org/podcast/1", media: [],
     has_transcript: true, transcript_length: transcript.length,
     transcript_hint: "Set include_transcript=true for the text (page long ones with transcript_offset / transcript_max_chars).",
     amira_url: url(530),
@@ -515,7 +515,7 @@ test("get_podcast: detail, every id form, transcript windowing, media, generated
   assert.deepEqual(await call("get_podcast", { id: "podcast:531" }), {
     id: "531", omeka_id: 531, title: "Fixture Conversations Episode 2", episode: 2, date: "2099-01-01", date_status: "scheduled",
     duration: "PT42M", abstract: "A scheduled episode.", series: { title: "Cluster Conversations", amira_url: url(555) },
-    people: [{ name: "Kaboré, Awa", role: "Host", affiliation_at_time: "Université Joseph Ki-Zerbo" }], languages: ["French"],
+    people: [{ name: "Kaboré, Awa", role: "Host", affiliation_at_time: "Université Joseph Ki-Zerbo", amira_url: url(102) }], languages: ["French"],
     url: "https://example.org/podcast/2", media: [{ type: "audio/mpeg", url: "https://example.org/ep2.mp3", size: 4096 }],
     iiif_manifest: `${SITE}/iiif/3/531/manifest`,
     transcript_generated_by: { name: "Whisper large-v3", amira_url: url(777) },
@@ -529,4 +529,10 @@ test("get_podcast: detail, every id form, transcript windowing, media, generated
   }
   const wrongKind = await errorOf("get_podcast", { id: "video:540" });
   assert.deepEqual([wrongKind.code, wrongKind.suggested_tool], ["not_found", "get_video"]);
+});
+
+test("get_video: speakers as names, and as links to their records", async () => {
+  const video = await call("get_video", { id: 542 });
+  assert.deepEqual(video.speakers, ["Kaboré, Awa", "Fendler, Ute", "Diallo, Mariam"]);
+  assert.deepEqual(video.speaker_refs, [ref("Kaboré, Awa", 102), ref("Fendler, Ute", 101), { label: "Diallo, Mariam", omeka_id: null, amira_url: null }]);
 });

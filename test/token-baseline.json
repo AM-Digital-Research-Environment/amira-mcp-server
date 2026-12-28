@@ -368,10 +368,10 @@
       "wire_bytes": 43438
     },
     "search_chronicles@max": {
-      "tokens": 6154,
-      "chars": 24485,
-      "text_bytes": 24615,
-      "wire_bytes": 26790
+      "tokens": 6577,
+      "chars": 26177,
+      "text_bytes": 26308,
+      "wire_bytes": 28667
     },
     "get_data_quality": {
       "tokens": 301,
@@ -476,16 +476,16 @@
       "wire_bytes": 6063
     },
     "get_podcast@transcript": {
-      "tokens": 5115,
-      "chars": 19939,
-      "text_bytes": 20460,
-      "wire_bytes": 20655
+      "tokens": 5152,
+      "chars": 20087,
+      "text_bytes": 20608,
+      "wire_bytes": 20811
     },
     "get_video@transcript": {
-      "tokens": 6636,
-      "chars": 26542,
-      "text_bytes": 26544,
-      "wire_bytes": 26657
+      "tokens": 6641,
+      "chars": 26560,
+      "text_bytes": 26562,
+      "wire_bytes": 26677
     },
     "get_chronicle@text": {
       "tokens": 1274,

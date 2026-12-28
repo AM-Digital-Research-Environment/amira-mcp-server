@@ -129,10 +129,10 @@ The publication-venue authority (`list_journals`): `journal` (title), `id` / `om
 ## Podcast episode / YouTube video
 
 Podcasts: `title`, `series`, `episode`, `date`, `date_status` (published/scheduled/unknown),
-`duration` (ISO 8601, e.g. `PT21M35S`), `abstract`, `people[]` (speaker/host/sound engineer), `url`
+`duration` (ISO 8601, e.g. `PT21M35S`), `abstract`, `people[]` (speaker/host/sound engineer, linked), `url`
 plus `amira_url`, `media[]` (the audio file), `transcript_generated_by` (the speech model that wrote the
 transcript — all 43 are machine-generated), and `has_transcript` / `transcript_length`. Videos: `title`,
-`date`, `date_status`, `abstract`, `playlists[]`, `speakers[]`, `languages[]`, watch `url`, `thumbnail`,
+`date`, `date_status`, `abstract`, `playlists[]`, `speakers[]` (`speaker_refs[]` adds the links), `languages[]`, watch `url`, `thumbnail`,
 `amira_url`, and `has_transcript` (most videos have transcripts). Transcripts are searchable in full via
 `search_podcasts` and `search_videos` (a transcript hit returns a `transcript_snippet`), but the
 detail tools (`get_video` / `get_podcast`) **omit the transcript text unless
