@@ -4,7 +4,7 @@
 import { App, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { ContextSync, type ContextSyncStatus } from "./contextSync.js";
-import { askText, buildSelectionContext, selectionText, type SelectionContext } from "./selectionContext.js";
+import { askText, buildSelectionContext, hasPrivateSelection, selectionText, type SelectionContext } from "./selectionContext.js";
 import { VIEW_CALLABLE_TOOLS } from "./viewContract.js";
 import { instanceKey, snapshotOf, type SavedView, ViewStore } from "./viewState.js";
 import { z } from "zod";
@@ -73,7 +73,7 @@ app.ontoolresult = (result) => {
   catch (error) { status((error as Error).message); return; }
   const key = instanceKey(result, app.getHostContext()?.toolInfo?.id);
   instance = { key, pending: views.load(key), delivered: true };
-  snapshot = snapshotOf(result) ?? snapshot;
+  snapshot = snapshotOf(result) ?? (typeof value.snapshot_id === "string" ? value.snapshot_id : null) ?? snapshot;
   try { status(""); render?.(value); }
   catch (error) { status((error as Error).message); }
 };
@@ -184,8 +184,8 @@ const bridge = {
     say("Loading…");
     try {
       const raw = await app.callServerTool({ name, arguments: args }, { timeout: 15_000, signal: lifecycle.signal });
-      snapshot = snapshotOf(raw) ?? snapshot;
       const result = payload(raw);
+      snapshot = snapshotOf(raw) ?? (typeof result.snapshot_id === "string" ? result.snapshot_id : null) ?? snapshot;
       say(""); return result as T;
     } catch (error) { say((error as Error).message); throw error; }
   },
@@ -245,6 +245,9 @@ window.amiraApp = bridge;
 const SCREENSHOT_NOTE =
   "The image shows the current results as the reader sees them; it is not additional evidence. " +
   "Cite records by their amira_url from the tool results or the selection below.";
+const PRIVATE_SCREENSHOT_NOTE =
+  "The image shows the current results as the reader sees them; it is not additional evidence. " +
+  "Cite public records by their amira_url and name private records as private with their admin_url from the tool results or the selection below.";
 const screenshotInput = z.object({
   maxDimension: z.number().int().min(CAPTURE_MIN_DIMENSION).max(CAPTURE_MAX_DIMENSION).optional()
     .describe(`Longest side in pixels (default ${CAPTURE_DEFAULT_DIMENSION}); larger images cost more tokens`),
@@ -270,8 +273,9 @@ app.registerTool("get-screenshot", {
     const page = standaloneSvg(svg, surface || getComputedStyle(document.body).backgroundColor);
     const shot = await rasterize(page.text, page.width, page.height, args.maxDimension ?? CAPTURE_DEFAULT_DIMENSION);
     const what = view === "map" ? "Research-places map" : "Entity graph";
+    const note = latest && hasPrivateSelection(latest) ? PRIVATE_SCREENSHOT_NOTE : SCREENSHOT_NOTE;
     return { content: [
-      { type: "text" as const, text: `${what} as shown in the AMIRA app, ${shot.width}×${shot.height} px. ${SCREENSHOT_NOTE}` +
+      { type: "text" as const, text: `${what} as shown in the AMIRA app, ${shot.width}×${shot.height} px. ${note}` +
         (latest ? `\n\n${selectionText(latest)}` : "") },
       { type: "image" as const, data: shot.data, mimeType: "image/png" },
     ] };

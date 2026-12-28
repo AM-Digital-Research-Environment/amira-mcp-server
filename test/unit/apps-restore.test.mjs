@@ -121,6 +121,9 @@ test("map: a replayed result reopens the selected place with its records", async
   await app.waitFor(() => app.root.querySelector("#map-evidence li"), "place records");
   await app.waitFor(() => saved(storage, "M").state.place?.name === name, "place saved");
 
+  const mapSaves = [];
+  const origMapSet = storage.set.bind(storage);
+  storage.set = (k, v) => { mapSaves.push(JSON.parse(v)); return origMapSet(k, v); };
   const again = await mount(t, "list_locations", { storage });
   again.show(d, { instance: "M" });
   await again.waitFor(() => lastCall(again, "search_research_items"), "records reloaded");
@@ -128,6 +131,7 @@ test("map: a replayed result reopens the selected place with its records", async
   assertHealthy(again);
   assert.ok(text(again.root.querySelector("#map-evidence")).startsWith(name));
   assert.equal(again.lastShared().focus[0].title, name);
+  assert.ok(mapSaves.every((s) => s.state.place?.name === name), "restore never overwrites localStorage with place: null");
 });
 
 test("graph: a replayed result reselects the neighbour and its link's records", async (t) => {
@@ -143,12 +147,18 @@ test("graph: a replayed result reselects the neighbour and its link's records", 
   const state = saved(storage, "G").state;
   assert.equal(state.picked, neighbour);
 
+  const graphSaves = [];
+  const origGraphSet = storage.set.bind(storage);
+  storage.set = (k, v) => { graphSaves.push(JSON.parse(v)); return origGraphSet(k, v); };
   const again = await mount(t, "get_entity_graph", { storage });
   again.show(d, { instance: "G", snapshot: d.snapshot_id });
   await again.waitFor(() => again.root.querySelector("#pick h2") && again.root.querySelector("#evidence li"), "neighbour restored");
   assertHealthy(again);
   assert.ok(again.root.querySelector(`g.node-link.picked[data-pick="${neighbour}"]`));
   assert.equal(lastCall(again, "get_entity_graph").args.edge_id, state.edge);
+  const edgeCalls = again.calls.filter((c) => c.name === "get_entity_graph" && c.args.edge_id);
+  assert.equal(edgeCalls.length, 1, "restore fetches the saved edge once, never twice");
+  assert.ok(graphSaves.every((s) => s.state.picked === neighbour), "restore never overwrites localStorage with picked: null");
 
   // A saved neighbour from another snapshot is not reselected.
   const stale = saved(storage, "G");

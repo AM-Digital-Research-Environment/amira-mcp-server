@@ -29,7 +29,7 @@ export const CAPTURE_TARGETS = { map: ".map svg", graph: ".graph svg" } as const
 /** Paint and text properties that carry meaning in the two diagrams. */
 const PROPERTIES = [
   "fill", "fill-opacity", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-opacity",
-  "opacity", "font-family", "font-size", "font-weight", "letter-spacing", "text-decoration", "visibility", "display",
+  "vector-effect", "opacity", "font-family", "font-size", "font-weight", "letter-spacing", "text-decoration", "visibility", "display",
 ] as const;
 
 /**

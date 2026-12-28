@@ -99,6 +99,8 @@ test("standaloneSvg bakes the view's computed styles, theme and selection into a
     const marks = [...root.querySelectorAll("circle")];
     assert.equal(marks.length, svg.querySelectorAll("circle").length);
     assert.ok(marks.every((m) => /stroke-width:/.test(m.getAttribute("style") ?? "")), "styles inlined");
+    assert.match(root.querySelector("path")?.getAttribute("style") ?? "", /vector-effect:non-scaling-stroke/,
+      "land outline preserves non-scaling-stroke when zoomed");
     assert.ok(root.querySelector("title"), "each mark keeps its name");
   } finally {
     Object.assign(globalThis, saved);
@@ -134,4 +136,18 @@ test("a failed host result keeps the instance on screen, so the view's next save
   win.amiraApp.saveState("map", { n: 2 });
   assert.equal(saved("uuid:first").n, 2, "a later save still belongs to the view on screen");
   assert.equal(saved("uuid:failed"), null, "nothing is saved for the failed result");
+});
+
+test("bridge falls back to payload snapshot_id when host strips _meta", async (t) => {
+  const { notify, frame } = await hostedBridge(t, '<main id="root"></main>',
+    'function (d) { window.amiraApp.saveState("graph", { seed: d.seed }); }');
+  const win = frame.contentWindow;
+  const wait = async (predicate, what) => {
+    for (let i = 0; i < 200 && !predicate(); i++) await new Promise((r) => setTimeout(r, 5));
+    assert.ok(predicate(), what);
+  };
+  notify("ui/notifications/tool-result", { structuredContent: { seed: "person:100", snapshot_id: "snap-from-body" }, content: [] });
+  await wait(() => win.amiraApp.snapshot() === "snap-from-body", "snapshot read from payload snapshot_id");
+  const entries = JSON.parse(win.localStorage.getItem("amira-views") ?? "null")?.entries ?? [];
+  assert.equal(entries[0]?.[1]?.snapshot, "snap-from-body");
 });

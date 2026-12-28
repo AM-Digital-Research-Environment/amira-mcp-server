@@ -188,11 +188,20 @@ test("sections: plotted spans, item counts and the value table match list_resear
 
 /** Rows of every related_* list, in the app's sector order. */
 const SECTORS = ["related_subjects", "related_people", "related_projects", "related_countries", "related_research_sections", "related_formats"];
-// The Cluster Chronicles column appears only when a returned row counts one (#50).
+const EXTRA_COLS = [
+  ["chronicle_count", "Cluster Chronicles"],
+  ["video_count", "Videos"],
+  ["podcast_count", "Podcasts"],
+  ["project_count", "Projects"],
+  ["section_count", "Research sections"],
+];
+// Extra corpus columns appear only when a returned row counts one (#50).
 const relatedRows = (d) => {
-  const chronicles = SECTORS.some((k) => (d[k] ?? []).some((r) => r.chronicle_count > 0));
-  return SECTORS.flatMap((k) => (d[k] ?? []).map((r) => [r.name, String(r.research_item_count), String(r.publication_count),
-    ...(chronicles ? [String(r.chronicle_count ?? 0)] : [])]));
+  const cols = EXTRA_COLS.filter(([k]) => SECTORS.some((s) => (d[s] ?? []).some((r) => r[k] > 0)));
+  return SECTORS.flatMap((s) => (d[s] ?? []).map((r) => [
+    r.name, String(r.count ?? 0), String(r.research_item_count ?? 0), String(r.publication_count ?? 0),
+    ...cols.map(([k]) => String(r[k] ?? 0)),
+  ]));
 };
 /** The chronicle part of the seed line. */
 const chronicleSub = (d) => (d.matched_chronicles ? ` · ${d.matched_chronicles} Cluster Chronicles works` : "");
@@ -598,7 +607,7 @@ test("related: a seed found only in Cluster Chronicles renders its hub, not the 
   assert.match(text(app.root.querySelector(".sub")), /0 matching research items · 1 Cluster Chronicles works\./);
   assert.equal(text(app.root.querySelector(".seedsub")), "subject");
   assert.deepEqual(rows(app.root.querySelector("details")), relatedRows(d));
-  assert.equal(text(app.root.querySelectorAll("details th")[3]), "Cluster Chronicles");
+  assert.equal(text(app.root.querySelectorAll("details th")[4]), "Cluster Chronicles");
 });
 
 test("related: a record pivot renders its closest records and their sectors", async (t) => {
@@ -606,6 +615,7 @@ test("related: a record pivot renders its closest records and their sectors", as
   const base = await payload("find_related", { entity_type: "subject", value: "Architecture" });
   const { matched_items: _i, matched_publications: _p, matched_chronicles: _c, ...sectors } = base;
   const d = { ...sectors, entity_type: "record", value: "publication:510", seed_label: "Decolonial Architecture Futures", matched_records: 2,
+    related_people: [{ name: "Fendler, Ute", count: 7, research_item_count: 0, publication_count: 0, video_count: 4, podcast_count: 1, project_count: 1, section_count: 1 }],
     closest: [{ title: "Fixture Working Paper on Migration", type: "publication", omeka_id: 511, amira_url: lib.itemUrl(511), score: 0.93 },
       { title: "Yoruba Architecture Study", type: "research_item", omeka_id: 500, amira_url: lib.itemUrl(500), score: 0.91 }] };
   app.show(d);
@@ -615,6 +625,9 @@ test("related: a record pivot renders its closest records and their sectors", as
   assert.equal(text(app.root.querySelector(".seedsub")), "record");
   assert.ok(app.root.querySelector("svg circle.seed"));
   assert.deepEqual(citations(app.root).slice(0, 2), d.closest.map((r) => ({ href: r.amira_url, title: r.title })));
+  const headers = [...app.root.querySelectorAll("details th")].map(text);
+  for (const col of ["Total", "Videos", "Podcasts", "Projects", "Research sections"]) assert.ok(headers.includes(col), headers.join(", "));
+  assert.deepEqual(rows(app.root.querySelector("details")), relatedRows(d));
 });
 
 test("graph: an edge's evidence alone renders a cited list; with its graph on screen it fills the evidence panel", async (t) => {
@@ -631,10 +644,44 @@ test("graph: an edge's evidence alone renders a cited list; with its graph on sc
 
   const beside = await mount(t, "get_entity_graph");
   beside.show(graph);
+  const sharedBefore = beside.shared.length;
   beside.show(evidence);
   assertHealthy(beside);
   assert.equal(text(beside.root.querySelector("h1")), graph.nodes.find((n) => n.id === "person:100").label, "the graph stays");
   assert.match(text(beside.root.querySelector("#evidence h2")), new RegExp(`Evidence · ${evidence.total_matches} records`));
+  assert.ok(beside.shared.length > sharedBefore, "host-delivered edge_id updates shared selection");
+  assert.equal(beside.lastShared().records.length, evidence.results.length);
+});
+
+test("graph: clicking a table edge updates the picked neighbour so shared context never mixes neighbours", async (t) => {
+  const app = await mount(t, "get_entity_graph");
+  const d = await payload("get_entity_graph", { seed: "person:101" });
+  const otherOf = (e) => (e.source === d.seed ? e.target : e.source);
+  const e1 = d.edges[0];
+  const e2 = d.edges.find((e) => otherOf(e) !== otherOf(e1));
+  assert.ok(e1 && e2);
+  app.show(d);
+  app.click(app.root.querySelector(`g[data-pick="${otherOf(e1)}"]`));
+  await app.waitFor(() => app.lastShared()?.focus?.length === 3, "first neighbour picked");
+  app.click(app.root.querySelector(`tbody button[data-edge="${e2.id}"]`));
+  await app.waitFor(() => app.lastShared()?.focus?.[2]?.id === e2.id, "second neighbour table edge loaded");
+  assert.equal(app.lastShared().focus[1].id, otherOf(e2), "selected neighbour matches the table edge");
+  assert.ok(app.root.querySelector(`g.node-link.picked[data-pick="${otherOf(e2)}"]`));
+  assertHealthy(app);
+});
+
+test("map: releasing a short press outside the map does not trap pointermove or throw NotFoundError", async (t) => {
+  const app = await mount(t, "list_locations");
+  app.show(await payload("list_locations"));
+  const holder = app.root.querySelector(".map");
+  holder.setPointerCapture = () => {
+    throw new app.win.DOMException("No active pointer", "NotFoundError");
+  };
+  holder.dispatchEvent(new app.win.MouseEvent("pointerdown", { button: 0, clientX: 100, clientY: 100, bubbles: true }));
+  app.doc.body.dispatchEvent(new app.win.MouseEvent("pointerup", { button: 0, clientX: 101, clientY: 101, bubbles: true }));
+  holder.dispatchEvent(new app.win.MouseEvent("pointermove", { buttons: 0, clientX: 140, clientY: 140, bubbles: true }));
+  assert.equal(holder.classList.contains("dragging"), false);
+  assertHealthy(app);
 });
 
 test("bibliography: an export link and a page of citation entries render summaries, not blank rows", async (t) => {

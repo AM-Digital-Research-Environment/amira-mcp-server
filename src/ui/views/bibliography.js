@@ -75,6 +75,7 @@ function search(offset, next) {
 async function exportSelection() {
   if (!selected.size || exporting) return;
   exporting = true;
+  const generation = currentGeneration();
   const button = document.getElementById("export-selected");
   button.disabled = true;
   // The select on screen is the truth; remember it for the saved state.
@@ -95,18 +96,21 @@ async function exportSelection() {
           });
         }),
       );
+      if (generation !== currentGeneration()) return;
       batch.forEach(function (p) {
         entries.push(format === "csl-json" ? p.csl_json : p[format]);
       });
     }
     const text = format === "csl-json" ? JSON.stringify(entries, null, 2) : entries.join("\n\n");
     const how = await api.download(text, format === "bibtex" ? "bib" : format === "ris" ? "ris" : "json");
+    if (generation !== currentGeneration()) return;
     api.status(
       how === "shown"
         ? "This host cannot save files: the " + entries.length + " citations are shown below to copy."
         : "Exported " + entries.length + " selected publications.",
     );
   } catch (error) {
+    if (generation !== currentGeneration()) return;
     api.status(/** @type {Error} */ (error).message);
   } finally {
     exporting = false;
@@ -131,6 +135,8 @@ function cite(p) {
     year: p.year,
     type: p.type,
     amira_url: p.amira_url,
+    admin_url: p.admin_url,
+    visibility: p.visibility,
   };
 }
 /** Save what reconstructs this view: filters, page, selection and format (#32). */

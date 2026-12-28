@@ -16,6 +16,14 @@ const SECTORS = [
   ["related_formats", "FORMATS"],
 ];
 
+const EXTRA_COLUMNS = [
+  ["chronicle_count", "Cluster Chronicles"],
+  ["video_count", "Videos"],
+  ["podcast_count", "Podcasts"],
+  ["project_count", "Projects"],
+  ["section_count", "Research sections"],
+];
+
 /** @param {ToolData} d */
 function render(d) {
   const root = document.getElementById("root");
@@ -32,10 +40,12 @@ function render(d) {
     return;
   }
 
-  // The table counts Cluster Chronicles works only when some returned row has one.
-  const chronicles = SECTORS.some(function (s) {
-    return (d[s[0]] || []).some(/** @param {ToolData} r */ function (r) {
-      return r.chronicle_count > 0;
+  // Extra corpus columns appear only when some returned row counts one.
+  const extraCols = EXTRA_COLUMNS.filter(function (col) {
+    return SECTORS.some(function (s) {
+      return (d[s[0]] || []).some(/** @param {ToolData} r */ function (r) {
+        return r[col[0]] > 0;
+      });
     });
   });
   // Each relation type is a sector. The counts stand in the line above the
@@ -77,8 +87,12 @@ function render(d) {
     '<p class="note">' +
     esc(d.matching || "") +
     "</p>" +
-    "<details><summary>All returned relationships and counts</summary><table><thead><tr><th>Entity</th><th>Research items</th><th>Publications</th>" +
-    (chronicles ? "<th>Cluster Chronicles</th>" : "") +
+    "<details><summary>All returned relationships and counts</summary><table><thead><tr><th>Entity</th><th>Total</th><th>Research items</th><th>Publications</th>" +
+    extraCols
+      .map(function (col) {
+        return "<th>" + esc(col[1]) + "</th>";
+      })
+      .join("") +
     "</tr></thead><tbody>" +
     SECTORS.map(function (s) {
       return (d[s[0]] || [])
@@ -87,10 +101,16 @@ function render(d) {
             "<tr><td>" +
             esc(r.name) +
             "</td><td>" +
+            (r.count || 0) +
+            "</td><td>" +
             (r.research_item_count || 0) +
             "</td><td>" +
             (r.publication_count || 0) +
-            (chronicles ? "</td><td>" + (r.chronicle_count || 0) : "") +
+            extraCols
+              .map(function (col) {
+                return "</td><td>" + (r[col[0]] || 0);
+              })
+              .join("") +
             "</td></tr>"
           );
         })

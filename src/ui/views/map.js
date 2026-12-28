@@ -15,9 +15,11 @@ const mapOrder = requestOrder(),
 /**
  * Saved state being restored (#32): its filters are loaded again, and the
  * render of that load reopens the place. Nothing is saved meanwhile.
- * @type {{ snapshot: string | null, state: ToolData } | null}
+ * @type {{ snapshot: string | null, state: ToolData, applying: boolean } | null}
  */
 let restoring = null;
+/** Active drag teardown, cleaned up before re-rendering. @type {(() => void) | null} */
+let stopDrag = null;
 /** Save what reconstructs this view: filters, page, and the opened place with its page of records (#32). */
 function save() {
   if (restoring) return;
@@ -30,16 +32,28 @@ function save() {
 /**
  * Reopen a saved place once its map has loaded, on the snapshot it was saved
  * on only: elsewhere its records may have moved, so the map stays as loaded.
+ * Keeps `restoring` active until the follow-up load commits, so an aborted or
+ * failed load never overwrites the saved place with `place: null`.
  * @param {{ snapshot: string | null, state: ToolData }} saved
  */
 function applyRestore(saved) {
   const place = saved.state.place;
-  if (!place || typeof place.name !== "string") return;
+  if (!place || typeof place.name !== "string") {
+    restoring = null;
+    save();
+    return;
+  }
   if (!saved.snapshot || saved.snapshot !== api.snapshot()) {
+    restoring = null;
+    save();
     api.status("The collection has been updated since this view was saved, so the selected place was closed.");
     return;
   }
-  records(place.name, Math.max(0, Number(place.offset) || 0), place.id == null ? undefined : String(place.id));
+  records(place.name, Math.max(0, Number(place.offset) || 0), place.id == null ? undefined : String(place.id)).then(
+    function () {
+      if (restoring === saved) restoring = null;
+    },
+  );
 }
 // Countries are the hierarchy roots in the map's current scope, by name.
 /** @param {ToolData | undefined} scope */
@@ -86,6 +100,7 @@ function records(name, offset, id) {
       },
     );
     picked = { name: name, id: id, data: data };
+    restoring = null;
     // Mark the opened place on the map too, so a capture of the view shows it (#31).
     document.querySelectorAll("circle.place").forEach(function (c) {
       c.classList.toggle("picked", id ? c.dataset.placeId === String(id) : c.dataset.place === name);
@@ -133,6 +148,8 @@ function share() {
             type: place.coordinate_scope === "hierarchy_root" ? "hierarchy root" : "place",
             count: place.item_count,
             amira_url: place.amira_url,
+            admin_url: place.admin_url,
+            visibility: place.visibility,
           },
         ]
       : [],
@@ -143,6 +160,8 @@ function share() {
             id: r.id,
             year: r.date,
             amira_url: r.amira_url,
+            admin_url: r.admin_url,
+            visibility: r.visibility,
           };
         })
       : [],
@@ -261,19 +280,50 @@ function drawMap(mapped) {
     paint();
   });
   // Drag to move. The click that ends a drag opens no place.
-  /** @type {{ x: number, y: number, cx: number, cy: number, moved: boolean } | null} */
+  /** @type {{ id: number, x: number, y: number, cx: number, cy: number, moved: boolean } | null} */
   let drag = null;
+  let dragged = false;
+  const finishDrag = function () {
+    dragged = Boolean(drag && drag.moved);
+    drag = null;
+    holder.classList.remove("dragging");
+    window.removeEventListener("pointerup", onEnd);
+    window.removeEventListener("pointercancel", onEnd);
+    if (stopDrag === finishDrag) stopDrag = null;
+    setTimeout(function () {
+      dragged = false;
+    });
+  };
+  /** @param {PointerEvent} event */
+  const onEnd = function (event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    finishDrag();
+  };
   holder.addEventListener("pointerdown", function (event) {
-    if (event.button === 0) drag = { x: event.clientX, y: event.clientY, cx: cx, cy: cy, moved: false };
+    if (event.button !== 0) return;
+    if (drag) finishDrag();
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, cx: cx, cy: cy, moved: false };
+    stopDrag = finishDrag;
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
   });
   holder.addEventListener("pointermove", function (event) {
-    if (!drag) return;
+    if (!drag || event.pointerId !== drag.id) return;
+    if ((event.buttons & 1) === 0) {
+      finishDrag();
+      return;
+    }
     const dx = event.clientX - drag.x,
       dy = event.clientY - drag.y;
     if (!drag.moved) {
       if (Math.hypot(dx, dy) < 5) return;
       drag.moved = true;
-      holder.setPointerCapture(event.pointerId);
+      try {
+        holder.setPointerCapture(event.pointerId);
+      } catch (_) {
+        finishDrag();
+        return;
+      }
       holder.classList.add("dragging");
     }
     region = null;
@@ -281,16 +331,6 @@ function drawMap(mapped) {
     cy = drag.cy - dy / scale;
     paint();
   });
-  let dragged = false;
-  for (const type of ["pointerup", "pointercancel"])
-    holder.addEventListener(type, function () {
-      dragged = Boolean(drag && drag.moved);
-      drag = null;
-      holder.classList.remove("dragging");
-      setTimeout(function () {
-        dragged = false;
-      });
-    });
   holder.addEventListener(
     "click",
     function (event) {
@@ -311,6 +351,7 @@ function mapTools(mapped) {
 }
 /** @param {ToolData} d */
 function render(d) {
+  if (stopDrag) stopDrag();
   // This result supersedes every map or records request still loading.
   mapOrder.next();
   recordsOrder.next();
@@ -319,15 +360,16 @@ function render(d) {
   let apply = null;
   if (saved !== undefined) restoring = null;
   if (saved) {
-    restoring = saved;
+    const token = { snapshot: saved.snapshot, state: saved.state, applying: false };
+    restoring = token;
     const again = saved.state.filters && typeof saved.state.filters === "object" ? saved.state.filters : {};
     latestCall(mapOrder, "list_locations", Object.assign({}, again, { offset: Math.max(0, Number(saved.state.offset) || 0), limit: 100 }), render)
       .then(function () {
-        if (restoring === saved) restoring = null;
+        if (restoring === token && !token.applying) restoring = null;
       });
   } else if (restoring) {
     apply = restoring;
-    restoring = null;
+    apply.applying = true;
   }
   active = d;
   picked = null;

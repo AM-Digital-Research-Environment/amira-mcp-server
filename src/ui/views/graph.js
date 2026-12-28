@@ -13,13 +13,14 @@ let picked;
 let filter = null;
 /** The link whose records are listed, and that page of records. @type {{ edge: ToolData | undefined, data: ToolData } | null} */
 let shown = null;
-/** Graph loads, and the evidence panel's pages: each answers only its latest request (#51). */
+/** Graph loads, evidence pages and entity resolution: each answers only its latest request (#51). */
 const graphOrder = requestOrder(),
-  evidenceOrder = requestOrder();
+  evidenceOrder = requestOrder(),
+  resolveOrder = requestOrder();
 /**
  * Saved state being restored (#32): its seed and type filter are loaded
  * again, and the render of that load reselects the neighbour and link.
- * @type {{ snapshot: string | null, state: ToolData } | null}
+ * @type {{ snapshot: string | null, state: ToolData, applying: boolean } | null}
  */
 let restoring = null;
 /** Save what reconstructs this view: seed, type filter, neighbour, link and its page of records (#32). */
@@ -36,21 +37,40 @@ function save() {
 /**
  * Reselect a saved neighbour and link once their graph has loaded, on the
  * snapshot they were saved on only: edge ids and evidence pages belong to it.
+ * Keeps `restoring` active until the evidence load commits so an aborted or
+ * failed restore does not overwrite localStorage with an empty selection.
  * @param {{ snapshot: string | null, state: ToolData }} saved
  */
 function applyRestore(saved) {
   const state = saved.state;
-  if (typeof state.picked !== "string") return;
+  if (typeof state.picked !== "string") {
+    restoring = null;
+    save();
+    return;
+  }
   if (!saved.snapshot || saved.snapshot !== active.snapshot_id) {
+    restoring = null;
+    save();
     api.status("The collection has been updated since this view was saved, so the selected neighbour was cleared.");
     return;
   }
-  pick(state.picked);
-  if (picked !== state.picked || typeof state.edge !== "string") return;
-  const edge = active.edges.find(function (e) {
-    return e.id === state.edge;
-  });
-  if (edge) evidence(edge.id, Math.max(0, Number(state.offset) || 0));
+  const edgeId =
+    typeof state.edge === "string" &&
+    active.edges.some(function (e) {
+      return e.id === state.edge;
+    })
+      ? state.edge
+      : undefined;
+  const offset = edgeId ? Math.max(0, Number(state.offset) || 0) : 0;
+  const pending = pick(state.picked, edgeId, offset);
+  if (pending) {
+    pending.then(function () {
+      if (restoring === saved) restoring = null;
+    });
+  } else {
+    restoring = null;
+    save();
+  }
 }
 // Sectors, clockwise from twelve o'clock. Every entity type belongs to one.
 const GROUPS = [
@@ -150,6 +170,7 @@ function evidence(id, offset) {
       }),
       data: data,
     };
+    restoring = null;
     share();
   });
 }
@@ -167,6 +188,8 @@ function entity(n, role) {
     type: n.type,
     relation: role,
     amira_url: n.amira_url,
+    admin_url: n.admin_url,
+    visibility: n.visibility,
   };
 }
 function share() {
@@ -218,17 +241,66 @@ function share() {
             id: r.id,
             corpus: r.corpus,
             amira_url: r.amira_url,
+            admin_url: r.admin_url,
+            visibility: r.visibility,
           };
         })
       : [],
     records_label: "records behind the selected link",
   });
 }
+/** Render the selected neighbour's link panel and highlight its spoke. @param {ToolData} node */
+function renderPickPanel(node) {
+  const id = node.id;
+  document.querySelectorAll("g.node-link").forEach(function (g) {
+    g.classList.toggle("picked", g.dataset.pick === id);
+  });
+  const links = active.edges.filter(function (e) {
+    return other(e) === id;
+  });
+  const panel = document.getElementById("pick");
+  if (panel)
+    panel.innerHTML =
+      "<h2>" +
+      esc(node.label) +
+      ' <span class="note">' +
+      esc(node.type) +
+      "</span></h2><ul>" +
+      links
+        .map(function (e) {
+          return (
+            "<li>" +
+            esc(relationText(e)) +
+            ' · <button class="row-button" data-edge="' +
+            esc(e.id) +
+            '">' +
+            e.count +
+            (e.count === 1 ? " record" : " records") +
+            "</button></li>"
+          );
+        })
+        .join("") +
+      '</ul><p><button data-node="' +
+      esc(id) +
+      '">Centre the graph on ' +
+      esc(node.label) +
+      "</button>" +
+      (node.amira_url
+        ? ' <a data-citation href="' + esc(node.amira_url) + '">Open in AMIRA</a>'
+        : node.admin_url
+          ? " " + adminLink(node.admin_url, "Open in the Omeka admin") + ' <span class="note">(private)</span>'
+          : "") +
+      "</p>";
+  return links;
+}
 /**
- * A neighbour's links, strongest first, and the records behind the first.
+ * A neighbour's links, strongest first, and the records behind `initialEdgeId` (or the strongest link).
  * @param {string} id
+ * @param {string} [initialEdgeId]
+ * @param {number} [initialOffset]
+ * @returns {Promise<void> | undefined}
  */
-function pick(id) {
+function pick(id, initialEdgeId, initialOffset) {
   const node = active.nodes.find(function (n) {
     return n.id === id;
   });
@@ -242,48 +314,19 @@ function pick(id) {
     // The neighbour left the graph (a type filter): it is no longer selected.
     picked = null;
     share();
-    return;
+    return undefined;
   }
   picked = id;
   share();
-  document.querySelectorAll("g.node-link").forEach(function (g) {
-    g.classList.toggle("picked", g.dataset.pick === id);
-  });
-  const links = active.edges.filter(function (e) {
-    return other(e) === id;
-  });
-  document.getElementById("pick").innerHTML =
-    "<h2>" +
-    esc(node.label) +
-    ' <span class="note">' +
-    esc(node.type) +
-    "</span></h2><ul>" +
-    links
-      .map(function (e) {
-        return (
-          "<li>" +
-          esc(relationText(e)) +
-          ' · <button class="row-button" data-edge="' +
-          esc(e.id) +
-          '">' +
-          e.count +
-          (e.count === 1 ? " record" : " records") +
-          "</button></li>"
-        );
-      })
-      .join("") +
-    '</ul><p><button data-node="' +
-    esc(id) +
-    '">Centre the graph on ' +
-    esc(node.label) +
-    "</button>" +
-    (node.amira_url
-      ? ' <a data-citation href="' + esc(node.amira_url) + '">Open in AMIRA</a>'
-      : node.admin_url
-        ? " " + adminLink(node.admin_url, "Open in the Omeka admin") + ' <span class="note">(private)</span>'
-        : "") +
-    "</p>";
-  if (links.length) evidence(links[0].id);
+  const links = renderPickPanel(node);
+  if (!links.length) return undefined;
+  const chosen =
+    (initialEdgeId &&
+      links.find(function (e) {
+        return e.id === initialEdgeId;
+      })) ||
+    links[0];
+  return evidence(chosen.id, chosen.id === initialEdgeId ? initialOffset || 0 : 0);
 }
 /** @param {ToolData} d */
 function chips(d) {
@@ -408,7 +451,8 @@ function renderEvidence(d) {
     latestCall(evidenceOrder, "get_entity_graph", { seed: d.seed, edge_id: edgeId, snapshot_id: d.snapshot_id, offset: next }, renderEvidence);
   };
   let panel = document.getElementById("evidence");
-  if (!(active && active.seed === d.seed && panel)) {
+  const beside = Boolean(active && active.seed === d.seed && panel);
+  if (!beside) {
     const root = document.getElementById("root");
     root.onclick = root.onkeydown = null;
     root.innerHTML =
@@ -422,6 +466,26 @@ function renderEvidence(d) {
   evidenceList(panel, heading, d, evidenceItem, "more-evidence", more);
   const button = document.getElementById("more-evidence");
   if (button && typeof edgeId !== "string") button.remove();
+  if (beside) {
+    const matched =
+      typeof edgeId === "string"
+        ? active.edges.find(function (e) {
+            return e.id === edgeId;
+          })
+        : undefined;
+    if (matched) {
+      const neighbour = other(matched);
+      if (neighbour && neighbour !== picked) {
+        picked = neighbour;
+        const node = active.nodes.find(function (n) {
+          return n.id === neighbour;
+        });
+        if (node) renderPickPanel(node);
+      }
+    }
+    shown = { edge: matched, data: d };
+    share();
+  }
 }
 /** @param {ToolData} d */
 function render(d) {
@@ -429,9 +493,10 @@ function render(d) {
     if (Array.isArray(d.results)) renderEvidence(d);
     return;
   }
-  // This result supersedes every graph or evidence request still loading.
+  // This result supersedes every graph, evidence or resolution request still loading.
   graphOrder.next();
   evidenceOrder.next();
+  resolveOrder.next();
   // A result from the host starts its own instance: reload its saved seed, if any (#32).
   const saved = api.restoreState("graph");
   let apply = null;
@@ -440,14 +505,15 @@ function render(d) {
     picked = null;
   }
   if (saved && typeof saved.state.seed === "string") {
-    restoring = saved;
+    const token = { snapshot: saved.snapshot, state: saved.state, applying: false };
+    restoring = token;
     const types = Array.isArray(saved.state.types) ? saved.state.types : null;
     load(saved.state.seed, types).then(function () {
-      if (restoring === saved) restoring = null;
+      if (restoring === token && !token.applying) restoring = null;
     });
   } else if (restoring) {
     apply = restoring;
-    restoring = null;
+    apply.applying = true;
   }
   if (!active || active.seed !== d.seed) picked = null;
   active = d;
@@ -530,8 +596,14 @@ function render(d) {
       node = event.target.closest("[data-node]"),
       edge = event.target.closest("[data-edge]");
     if (types) load(active.seed, types.dataset.types ? types.dataset.types.split(",") : null);
-    else if (edge) evidence(edge.dataset.edge);
-    else if (node) load(node.dataset.node, filter);
+    else if (edge) {
+      const found = active.edges.find(function (e) {
+        return e.id === edge.dataset.edge;
+      });
+      const neighbour = found && other(found);
+      if (neighbour && neighbour !== picked) pick(neighbour, edge.dataset.edge, 0);
+      else evidence(edge.dataset.edge);
+    } else if (node) load(node.dataset.node, filter);
     else if (at) pick(at.dataset.pick);
   };
   root.onkeydown = function (event) {
@@ -542,15 +614,16 @@ function render(d) {
   };
   document.getElementById("resolve").onsubmit = async function (event) {
     event.preventDefault();
-    const generation = currentGeneration();
+    const ticket = resolveOrder.next(),
+      generation = currentGeneration();
     try {
       /** @type {ToolData} */
       const result = await api.callTool("resolve_entity", {
         query: new FormData(/** @type {HTMLFormElement} */ (event.target)).get("query"),
         limit: 20,
       });
-      // A host result replaced the graph meanwhile: these candidates have nowhere to go.
-      if (generation !== currentGeneration()) return;
+      // A newer search, graph load or host result superseded this lookup.
+      if (!resolveOrder.isLatest(ticket) || generation !== currentGeneration()) return;
       document.getElementById("candidates").innerHTML = result.results.length
         ? "<p>" +
           result.total_matches +

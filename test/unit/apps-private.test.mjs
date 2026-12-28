@@ -90,3 +90,49 @@ test("a private record without an admin_url stays plain text; the graph's node p
   assert.equal(text(graph.root.querySelector("#pick a[data-admin]")), "Open in the Omeka admin");
   assert.equal(graph.root.querySelector("#pick a[data-citation]"), null, "no public link for a private node");
 });
+
+test("shared selection context preserves visibility and admin_url across bibliography, map and graph", async (t) => {
+  const bib = await mount(t, "search_publications");
+  const pubs = await payload("search_publications", {});
+  privatise(pubs.results.slice(0, 1));
+  bib.show(pubs);
+  assert.equal(bib.lastShared().records[0].visibility, "private");
+  assert.equal(bib.lastShared().records[0].admin_url, "https://amira.example/admin/item/1");
+  assert.equal(bib.lastShared().records[0].amira_url, undefined);
+
+  const map = await mount(t, "list_locations");
+  const locs = await payload("list_locations", {});
+  privatise(locs.results.slice(0, 1));
+  const origMapCall = map.win.__amiraHost.callTool;
+  map.win.__amiraHost.callTool = async (name, args) => {
+    const out = await origMapCall(name, args);
+    if (name === "search_research_items") privatise(out.results.slice(0, 1));
+    return out;
+  };
+  map.show(locs);
+  map.click(map.root.querySelector("tbody button[data-place]"));
+  await map.waitFor(() => map.lastShared()?.focus?.length === 1, "private place selected");
+  assert.equal(map.lastShared().focus[0].visibility, "private");
+  assert.equal(map.lastShared().focus[0].admin_url, "https://amira.example/admin/item/1");
+  assert.equal(map.lastShared().records[0].visibility, "private");
+  assert.equal(map.lastShared().records[0].admin_url, "https://amira.example/admin/item/1");
+
+  const graph = await mount(t, "get_entity_graph");
+  const seed = (await payload("resolve_entity", { query: "Beier" })).results[0].id;
+  const g = await payload("get_entity_graph", { seed });
+  privatise(g.nodes);
+  const origGraphCall = graph.win.__amiraHost.callTool;
+  graph.win.__amiraHost.callTool = async (name, args) => {
+    const out = await origGraphCall(name, args);
+    if (name === "get_entity_graph" && args.edge_id) privatise(out.results);
+    return out;
+  };
+  graph.show(g);
+  graph.click(graph.root.querySelector("g[data-pick]"));
+  await graph.waitFor(() => graph.lastShared()?.records?.length > 0, "private graph evidence shared");
+  assert.equal(graph.lastShared().focus[0].visibility, "private");
+  assert.equal(graph.lastShared().focus[0].admin_url, "https://amira.example/admin/item/1");
+  assert.equal(graph.lastShared().focus[1].visibility, "private");
+  assert.equal(graph.lastShared().records[0].visibility, "private");
+  assert.equal(graph.lastShared().records[0].admin_url, "https://amira.example/admin/item/1");
+});

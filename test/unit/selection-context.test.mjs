@@ -116,3 +116,33 @@ test("garbage input yields a minimal, valid context", () => {
     assertBounded(context);
   }
 });
+
+test("private curator selections keep visibility and admin_url and adjust the citation notes", () => {
+  const admin = "https://amira.example/admin/item/510";
+  const context = buildSelectionContext({
+    view: "bibliography",
+    summary: "1 publication selected.",
+    focus: [{ title: "Private Centre", id: "250", visibility: "private", admin_url: "https://amira.example/admin/item/250" }],
+    records: [
+      { title: "Private Paper", id: "510", visibility: "private", admin_url: admin },
+      { title: "Public Paper", id: "511", visibility: "public", amira_url: url(511) },
+      { title: "Bad Private", id: "512", visibility: "secret", admin_url: "javascript:alert(1)" },
+    ],
+    records_label: "selected publications",
+  });
+  const s = context.structuredContent;
+  assert.deepEqual(s.focus, [{ title: "Private Centre", admin_url: "https://amira.example/admin/item/250", visibility: "private", id: "250" }]);
+  assert.deepEqual(s.records, [
+    { title: "Private Paper", admin_url: admin, visibility: "private", id: "510" },
+    { title: "Public Paper", amira_url: url(511), visibility: "public", id: "511" },
+    { title: "Bad Private", id: "512" },
+  ]);
+  assert.ok(s.truncated_fields.includes("records.2.visibility"));
+  assert.ok(s.truncated_fields.includes("records.2.admin_url"));
+  assert.match(s.data_note, /name private records as private with their admin_url/);
+  assert.match(context.content[0].text, /private records carry visibility "private" and admin_url/);
+  assert.doesNotMatch(context.content[0].text, /each with its amira_url/);
+  assert.match(askText(context), /name private records as private with their admin_url/);
+  assert.doesNotMatch(askText(context), /cite every record with its amira_url/);
+  assertBounded(context);
+});
