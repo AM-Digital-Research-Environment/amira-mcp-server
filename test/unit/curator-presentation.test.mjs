@@ -334,6 +334,9 @@ test("curator notes: private full-text matches in search rows and keyword filter
   assert.equal(years.curator_note, lib.PRIVATE_KEYWORD_NOTE);
   assert.equal(years.dated_items, 1, "the item matched only in private full text is counted");
   assert.equal((await call("list_years", {})).curator_note, undefined);
+  const exportedItems = await call("search_research_items", { keyword: PRIVATE.fulltext, export: "csv" });
+  assert.equal(exportedItems.curator_note, lib.PRIVATE_KEYWORD_NOTE);
+  assert.equal((await call("search_research_items", { export: "csv" })).curator_note, undefined);
 
   // Publication paths whose rows cannot say matched_in (#54).
   const facets = await call("list_publication_facets", { facet: "year", keyword: PRIVATE.pubText });

@@ -26,6 +26,11 @@ d.persons.push(
 d.organisations.push({ o_id: 212, name: "Ministry of Culture", kind: "organisation", part_of: [], latitude: null, longitude: null, wikidata: null });
 d.organisations.push({ o_id: 213, name: "National Centre for Scientific and Technological Research", kind: "institution", part_of: [], latitude: null, longitude: null,
   wikidata: null, alt_names: ["Centre National de la Recherche Scientifique et Technologique", "CNRST"] });
+// Two public homonym organisations to verify disambiguation and o_id-scoped counts.
+d.organisations.push(
+  { o_id: 214, name: "Institute of African Studies", kind: "institution", part_of: [], latitude: null, longitude: null, wikidata: null },
+  { o_id: 215, name: "Institute of African Studies", kind: "institution", part_of: [], latitude: null, longitude: null, wikidata: null },
+);
 d.projects.push(
   { ...structuredClone(d.projects[1]), o_id: 310, dre_id: "Ext_Participation", name: "Participation Studies" },
   { ...structuredClone(d.projects[1]), o_id: 311, dre_id: "Ext_Startup", name: "Start-up Cultures" },
@@ -43,6 +48,11 @@ d.research_items.push(
     { name: "Bationo, Fernand", role: "Recordist", o_id: 130 }, { name: "Kouamé, Yao", role: "Performer", o_id: 132 },
     { name: "Mixer, Sam", role: "Sound engineer", o_id: 133 }, { name: "University of Bayreuth", role: "Author", o_id: 200 }] }),
   item(563, "Praise Poem", { contributors: [{ name: "Eleshin, Abisoye", role: "Performer", o_id: 134 }] }),
+  // Unlinked credit spelling a person's recorded alt_name, plus an org credit tied specifically to 214 (not homonym 215).
+  item(564, "Variant Credit Poem", { contributors: [
+    { name: "Eleshin, Bisoye", role: "Author", o_id: null },
+    { name: "Institute of African Studies", role: "Publisher", o_id: 214 },
+  ] }),
 );
 fixture.manifest.counts = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.length]));
 await lib.writeSnapshot(dataDir, fixture);
@@ -82,9 +92,12 @@ test("recorded name variants resolve, name the variant matched, and never outran
   assert.deepEqual((await resolve("Recherche Scientifique")).map((e) => e.id), ["organisation:213"]);
   for (const query of ["Eleshin, Bisoye", "Bisoye Eleshin"]) {
     assert.deepEqual((await resolve(query, "person")).map((e) => e.id), ["person:134"], query);
-    assert.equal((await call("find_related", { entity_type: "person", value: query })).matched_items, 1, query);
-    assert.equal((await call("get_person", { name: query })).omeka_id, 134, query);
+    assert.equal((await call("find_related", { entity_type: "person", value: query })).matched_items, 2, query);
+    const person = await call("get_person", { name: query });
+    assert.deepEqual([person.omeka_id, person.contributed_item_count], [134, 2], query);
   }
+  assert.equal((await call("find_related", { entity_type: "person", value: "Eleshin, Abisoye" })).matched_items, 2);
+  assert.equal((await call("get_person", { id: 134 })).contributed_item_count, 2);
   // A label match carries no variant, and another record's variant does not make it ambiguous.
   const own = await resolve("Yao Kouamé", "person");
   assert.deepEqual(own.map((e) => [e.id, e.matched_variant]), [["person:132", undefined]]);
@@ -248,6 +261,17 @@ test("get_person says what an id of another kind is and refuses a conflicting na
   assert.equal(conflict.code, "invalid_argument");
   assert.equal((await call("get_person", { id: 100, name: "Ulli Beier" })).omeka_id, 100);
   assert.equal((await errorOf("get_person", { id: "abc" })).code, "invalid_id");
+});
+
+test("get_institution disambiguates homonyms and scopes counts by o_id", async () => {
+  const ambig = await errorOf("get_institution", { name: "Institute of African Studies" });
+  assert.equal(ambig.code, "ambiguous_entity");
+  assert.deepEqual(ambig.available_values, [
+    "Institute of African Studies (organisation:214)",
+    "Institute of African Studies (organisation:215)",
+  ]);
+  assert.equal((await call("get_institution", { id: 214 })).contributed_item_count, 1);
+  assert.equal((await call("get_institution", { id: 215 })).contributed_item_count, 0, "distinct o_id does not inherit homonym's linked items");
 });
 
 // --- 12: graph bounds -----------------------------------------------------------------

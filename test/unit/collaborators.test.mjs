@@ -47,6 +47,9 @@ d.publications.push(
   pub(563, { type: "working_paper", title: "A Position Paper", editors: [], venue: null, venue_ref: null,
     authors: [{ label: "Beier, Ulli", o_id: 100 }, { label: "Chukwu, Ada", o_id: 106 },
       ...Array.from({ length: 9 }, (_, i) => ({ label: `Member, Team ${i + 1}`, o_id: null }))] }),
+  pub(564, { type: "book", title: "Large Team Edited Volume", venue: "Large Team Edited Volume", venue_ref: null,
+    editors: [{ label: "Fendler, Ute", o_id: 101 }, { label: "Chukwu, Ada", o_id: 106 }],
+    authors: Array.from({ length: 12 }, (_, i) => ({ label: `Contributor, Team ${i + 1}`, o_id: null })) }),
 );
 fixture.manifest.counts = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v.length]));
 await lib.writeSnapshot(dataDir, fixture);
@@ -96,7 +99,10 @@ test("get_person: publications with more than ten authors add no collaborators a
   assert.ok(!beier.top_collaborators.some((c) => c.name.startsWith("Member, Team")), JSON.stringify(names(beier)));
   assert.equal(beier.large_team_publication_count, 1);
   assert.ok(beier.publications.some((p) => p.omeka_id === 563), "the paper itself stays listed");
-  assert.equal((await call("get_person", { id: 101 })).large_team_publication_count, undefined);
+  // An editor of a large-author volume still counts co-editors and does not inflate large_team_publication_count.
+  const fendler = await call("get_person", { id: 101 });
+  assert.equal(fendler.large_team_publication_count, undefined);
+  assert.equal(row(fendler, "Chukwu, Ada")?.shared_editorships, 1);
 });
 
 test("get_person: the collaborators note says what the list measures", async () => {

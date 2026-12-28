@@ -48,9 +48,9 @@ function personById(store: DataStore, id: string | number): { record: PersonRec 
 /** Author or editor role of a person on a publication — by Omeka id when both
  * sides are linked, otherwise by the full order-independent name. The old
  * prefix fallback credited "Ba" with 60 publications by Bauriedl, Bawa, Bango… */
-function pubRole(p: PublicationRec, personOId: number | null, name: string): "author" | "editor" | null {
+function pubRole(p: PublicationRec, personOId: number | null, names: readonly string[]): "author" | "editor" | null {
   const match = (refs: PublicationRec["authors"]) =>
-    refs.some((r) => (personOId != null && r.o_id != null) ? r.o_id === personOId : samePerson(r.label, name));
+    refs.some((r) => (personOId != null && r.o_id != null) ? r.o_id === personOId : names.some((n) => samePerson(r.label, n)));
   if (match(p.authors)) return "author";
   if (match(p.editors)) return "editor";
   return null;
@@ -234,8 +234,9 @@ export function registerPeopleTools(server: Server, tools: ToolMap): void {
         });
       }
       const oId = record?.o_id ?? null;
+      const personNames = [canonical, ...(record?.alt_names ?? [])];
       const isPerson = (label: string, refOId: number | null): boolean =>
-        oId != null && refOId != null ? refOId === oId : samePerson(label, canonical);
+        oId != null && refOId != null ? refOId === oId : personNames.some((n) => samePerson(label, n));
 
       // Collaborators: other people credited on the same items, publications,
       // podcast episodes or videos. A record counts only when both sides hold
@@ -276,11 +277,14 @@ export function registerPeopleTools(server: Server, tools: ToolMap): void {
       const pubs: { p: PublicationRec; role: "author" | "editor" }[] = [];
       let largeTeamPublications = 0;
       for (const p of store.publications) {
-        const role = pubRole(p, oId, canonical);
+        const role = pubRole(p, oId, personNames);
         if (!role) continue;
         pubs.push({ p, role });
-        if (p.authors.length > LARGE_TEAM_AUTHORS) { largeTeamPublications++; continue; }
-        tally(p.authors, (row) => row.authored.add(String(p.o_id)));
+        if (p.authors.length > LARGE_TEAM_AUTHORS) {
+          if (role === "author") largeTeamPublications++;
+        } else {
+          tally(p.authors, (row) => row.authored.add(String(p.o_id)));
+        }
         const work = editedWork(p);
         tally(p.editors, (row) => row.edited.add(work));
       }

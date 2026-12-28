@@ -56,6 +56,12 @@ export function researchFilterError(args: ResearchFilters, store?: DataStore): Q
   for (const key of ["added_since", "modified_since"] as const) {
     if (invalidDate(args[key])) return { code: "invalid_date", message: `\`${key}\` must be an ISO date such as 2026-09-01.` };
   }
+  if (typeof args.project_id === "number" && (!Number.isInteger(args.project_id) || args.project_id <= 0)) {
+    return { code: "invalid_argument", message: "`project_id` must be a positive integer or project id string." };
+  }
+  if (typeof args.project_id === "string" && args.project_id.length > 256) {
+    return { code: "invalid_argument", message: "`project_id` must be at most 256 characters." };
+  }
   if (!allowStructured()) {
     const used = STRUCTURED_FILTERS.filter((key) => args[key] != null);
     if (used.length) {
@@ -100,11 +106,12 @@ export function resolveSectionLoose(store: DataStore, nameOrId: string): ReturnT
   return store.resolveSection(nameOrId) ?? sectionByName(store, nameOrId);
 }
 
-/** Folded labels of every known place (authorities and literal item places). */
+/** Folded labels of every known place (authorities and literal item/chronicle places). */
 function knownPlaceLabels(store: DataStore): Set<string> {
   return store.cached("places:labels", () => {
     const labels = new Set(store.locations.map((l) => fold(l.name)));
     for (const it of store.items) for (const p of it.places) for (const label of store.placeChain(p)) labels.add(fold(label));
+    for (const c of store.chronicles) for (const p of c.places) for (const label of store.placeChain(p)) labels.add(fold(label));
     return labels;
   });
 }

@@ -285,12 +285,23 @@ test("a retired private duplicate never shadows the public authority of the same
   const fx = buildFixture(lib.SNAPSHOT_SCHEMA_VERSION);
   const publicOrg = fx.data.organisations[0];
   const publicPerson = fx.data.persons[0];
-  // Merged duplicates: private, same name, higher ids (crawled after the canonical record).
+  const publicSubject = fx.data.subjects[0];
+  const publicLocation = fx.data.locations[0];
+  const publicSection = fx.data.research_sections[0];
+  // Merged duplicates: private, same name or variant, before and after the canonical record.
+  fx.data.organisations.unshift({ ...publicOrg, o_id: 9199, name: "Retired UBT Alias", alt_names: ["UBT"], visibility: "private" });
   fx.data.organisations.push({ ...publicOrg, o_id: 9200, alt_names: [], visibility: "private" });
   fx.data.persons.push({ ...publicPerson, o_id: 9100, name: publicPerson.name.toUpperCase(), visibility: "private" });
+  fx.data.subjects.unshift({ ...publicSubject, o_id: 9600, visibility: "private" });
+  fx.data.locations.push({ ...publicLocation, o_id: 9900, visibility: "private" });
+  fx.data.research_sections.push({ ...publicSection, o_id: 9400, visibility: "private" });
   const store = new lib.DataStore("cache", fx.data, fx.manifest);
   assert.equal(store.getOrganisation(publicOrg.name).o_id, publicOrg.o_id);
+  assert.equal(store.getOrganisation("UBT").o_id, publicOrg.o_id);
   assert.equal(store.getPersonByName(publicPerson.name).o_id, publicPerson.o_id);
+  assert.equal(store.getSubject(publicSubject.name).o_id, publicSubject.o_id);
+  assert.equal(store.getLocationByName(publicLocation.name).o_id, publicLocation.o_id);
+  assert.equal(store.getSection(publicSection.name).o_id, publicSection.o_id);
 
   // Private only: the private record is found. Two public records: the last wins, as before.
   const only = buildFixture(lib.SNAPSHOT_SCHEMA_VERSION);

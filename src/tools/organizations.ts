@@ -114,16 +114,28 @@ function partnerCategoryMatches(input: string): PartnerCategory[] {
   return exact.length ? exact : PARTNER_CATEGORIES.filter((c) => fold(c.name).includes(q));
 }
 
-function partnerCategoriesFor(org: OrganisationRec): PartnerCategory[] {
+/** Match a linked organisation reference by Omeka id when present, else by name. */
+function matchesOrgRef(
+  ref: { o_id: number | null; label?: string; name?: string } | null | undefined,
+  org: OrganisationRec,
+): boolean {
+  if (!ref) return false;
+  return ref.o_id != null ? ref.o_id === org.o_id : equalsCI(ref.label ?? ref.name, org.name);
+}
+
+function partnerCategoriesFor(store: DataStore, org: OrganisationRec): PartnerCategory[] {
   if (org.kind !== "institution") return [];
   const parentRefs = org.part_of ?? [];
   const fromRefs = PARTNER_CATEGORIES.filter((c) =>
-    parentRefs.some((p) => p.o_id === c.o_id || equalsCI(p.label, c.name)),
+    parentRefs.some((p) => (p.o_id != null ? p.o_id === c.o_id : equalsCI(p.label, c.name))),
   );
   if (fromRefs.length > 0) return fromRefs;
+  // A retired private duplicate with empty part_of must not inherit its public
+  // namesake's partner status; nor should a namesake whose counterpart already carries part_of.
+  if (publicNamesakeOf(store, org, "organisation")) return [];
+  if (store.organisations.some((o) => o.o_id !== org.o_id && equalsCI(o.name, org.name) && (o.part_of?.length ?? 0) > 0)) return [];
 
-  // Older bundled snapshots did not preserve organisation dcterms:isPartOf.
-  // Keep the tool useful offline by mirroring MongoDB2OmekaS CLUSTER_PARTNER_GROUPS.
+  // Older bundled snapshots (and institutions without part_of yet) mirror MongoDB2OmekaS CLUSTER_PARTNER_GROUPS.
   return PARTNER_CATEGORIES.filter((c) => PARTNER_CATEGORY_NAMES[c.key].some((name) => equalsCI(org.name, name)));
 }
 
@@ -140,12 +152,12 @@ function partnerSummary(org: OrganisationRec): Record<string, unknown> {
 
 function projectCountFor(store: DataStore, org: OrganisationRec): number {
   return store.projects.filter((p) =>
-    p.funded_by.some((f) => f.o_id === org.o_id || equalsCI(f.label, org.name)),
+    p.funded_by.some((f) => matchesOrgRef(f, org)),
   ).length;
 }
 
-/** Items crediting each organisation, by Omeka id and by folded name — built once
- * per snapshot. list_groups used to rescan every item for every row (~250 ms). */
+/** Items crediting each organisation, by Omeka id for linked credits and by folded
+ * name for unlinked credits only — built once per snapshot (#58). */
 function contributorIndex(store: DataStore): { byId: Map<number, ResearchItemRec[]>; byName: Map<string, ResearchItemRec[]> } {
   return store.cached("org-contributions", () => {
     const byId = new Map<number, ResearchItemRec[]>(), byName = new Map<string, ResearchItemRec[]>();
@@ -156,14 +168,14 @@ function contributorIndex(store: DataStore): { byId: Map<number, ResearchItemRec
     for (const it of store.items) {
       for (const c of it.contributors) {
         if (c.o_id != null) push(byId, c.o_id, it);
-        push(byName, fold(c.name), it);
+        else push(byName, fold(c.name), it);
       }
     }
     return { byId, byName };
   });
 }
 
-/** The items crediting the organisation, by id or by name, each once. */
+/** The items crediting the organisation, by id or by unlinked name, each once. */
 function contributedSet(store: DataStore, org: OrganisationRec): Set<ResearchItemRec> {
   const { byId, byName } = contributorIndex(store);
   return new Set([...(byId.get(org.o_id) ?? []), ...(byName.get(fold(org.name)) ?? [])]);
@@ -177,7 +189,7 @@ function contributedItems(store: DataStore, org: OrganisationRec): ResearchItemR
 
 /** The organisation's credit role on an item it is credited on ("Publisher", "Performer"…). */
 function creditRole(org: OrganisationRec, it: ResearchItemRec): string | null {
-  const credit = it.contributors.find((c) => c.o_id === org.o_id || fold(c.name) === fold(org.name));
+  const credit = it.contributors.find((c) => matchesOrgRef(c, org));
   return credit?.role || null;
 }
 
@@ -192,7 +204,7 @@ const PUBLICATION_CAP = 25;
  * publishers are in no project and on no item: their profile was empty without these. */
 function publicationsOf(store: DataStore, org: OrganisationRec): Record<string, unknown> {
   const rows = store.publications.flatMap((p) => {
-    const roles = PUBLICATION_ROLES.filter(([, refs]) => refs(p).some((r) => r && (r.o_id === org.o_id || equalsCI(r.label, org.name))));
+    const roles = PUBLICATION_ROLES.filter(([, refs]) => refs(p).some((r) => matchesOrgRef(r, org)));
     return roles.length ? [{ p, role: roles.map(([name]) => name).join(", ") }] : [];
   }).sort((a, b) => newestFirst(a.p, b.p));
   if (!rows.length) return {};
@@ -255,7 +267,7 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
         offset,
         limit,
         (o) => {
-          const partners = partnerCategoriesFor(o);
+          const partners = partnerCategoriesFor(store, o);
           return {
             name: o.name,
             id: String(o.o_id),
@@ -294,22 +306,43 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
       const byId = id != null ? recordArg(store, id, "organisation",
         () => errorResult("not_found", `No institution or group with id '${id}'.`, { suggested_tool: "list_institutions" })) : undefined;
       if (byId && "error" in byId) return byId.error;
-      let record = byId ? byId.record : store.getOrganisation(name!);
-      // By name, a retired private duplicate gives way to its public namesake.
-      if (!byId) record = publicNamesakeOf(store, record, "organisation") ?? record;
-      // Not an exact name or recorded variant: accept whole words of one name,
-      // so an acronym in parentheses ("LACC") resolves the way list_institutions
-      // finds it. Several matches are named, never guessed between.
-      if (!record && id == null) {
-        const matches = withoutPrivateNamesakes(store, store.organisations.filter((o) => orgWordsMatch(o, name!)), "organisation");
-        if (matches.length > 1) {
-          return errorResult("ambiguous_entity", `${matches.length} institutions or groups match '${name}'; use an exact name or id.`, {
-            suggested_tool: "list_institutions",
-            available_values: matches.slice(0, 10).map((o) => `${o.name} (organisation:${o.o_id})`),
-            terse: "Several institutions or groups match; use an exact name or id.",
-          });
+      const ambiguousOrg = (matches: OrganisationRec[]) =>
+        errorResult("ambiguous_entity", `${matches.length} institutions or groups match '${name}'; use an exact name or id.`, {
+          suggested_tool: "list_institutions",
+          available_values: matches.slice(0, 10).map((o) => `${o.name} (organisation:${o.o_id})`),
+          terse: "Several institutions or groups match; use an exact name or id.",
+        });
+      let record: OrganisationRec | undefined;
+      if (byId) {
+        record = byId.record;
+      } else {
+        // Exact Omeka id, then exact primary name, then exact recorded variant, then whole-word match.
+        // Retired private duplicates give way to public records; multiple public matches are ambiguous.
+        const preferPublic = (list: OrganisationRec[]) => {
+          const cleaned = withoutPrivateNamesakes(store, list, "organisation");
+          const pub = cleaned.filter((o) => o.visibility !== "private");
+          return pub.length ? pub : cleaned;
+        };
+        const byNumeric = /^\d+$/.test(name!.trim()) ? store.getOrganisationByOId(Number(name!.trim())) : undefined;
+        if (byNumeric) {
+          record = byNumeric;
+        } else {
+          const byName = preferPublic(store.organisations.filter((o) => equalsCI(o.name, name!)));
+          if (byName.length > 1) return ambiguousOrg(byName);
+          if (byName.length === 1) {
+            record = byName[0];
+          } else {
+            const byAlt = preferPublic(store.organisations.filter((o) => o.alt_names?.some((a) => equalsCI(a, name!))));
+            if (byAlt.length > 1) return ambiguousOrg(byAlt);
+            if (byAlt.length === 1) {
+              record = byAlt[0];
+            } else {
+              const matches = withoutPrivateNamesakes(store, store.organisations.filter((o) => orgWordsMatch(o, name!)), "organisation");
+              if (matches.length > 1) return ambiguousOrg(matches);
+              record = matches[0];
+            }
+          }
         }
-        record = matches[0];
       }
       if (!record) {
         return errorResult("not_found", `No institution or group matching '${id ?? name}'.`, {
@@ -317,11 +350,11 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
         });
       }
       const projects = store.projects.filter((p) =>
-        p.funded_by.some((f) => f.o_id === record.o_id || equalsCI(f.label, record.name)),
+        p.funded_by.some((f) => matchesOrgRef(f, record)),
       );
       const items = contributedItems(store, record);
       const people = store.persons.filter((p) =>
-        p.affiliations.some((a) => a.o_id === record.o_id || equalsCI(a.label, record.name)),
+        p.affiliations.some((a) => matchesOrgRef(a, record)),
       );
 
       return textResult({
@@ -337,7 +370,7 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
           name: p.label,
           amira_url: p.o_id != null ? itemUrl(p.o_id) : null,
         })),
-        partner_categories: partnerCategoriesFor(record).map((c) => ({
+        partner_categories: partnerCategoriesFor(store, record).map((c) => ({
           key: c.key,
           name: c.name,
           omeka_id: c.o_id,
@@ -392,7 +425,7 @@ export function registerOrganizationTools(server: Server, tools: ToolMap): void 
       const categories = selected ? [selected] : PARTNER_CATEGORIES;
       const grouped = categories.map((c) => {
         const members = store.organisations
-          .filter((o) => partnerCategoriesFor(o).some((pc) => pc.key === c.key))
+          .filter((o) => partnerCategoriesFor(store, o).some((pc) => pc.key === c.key))
           .sort((a, b) => a.name.localeCompare(b.name));
         return {
           key: c.key,

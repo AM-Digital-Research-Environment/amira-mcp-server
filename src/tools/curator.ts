@@ -541,8 +541,11 @@ function keywordNote(tool: string, args: unknown, store: DataStore): string | nu
   const given = (v: unknown) => typeof v === "string" && v !== "";
   if (RESEARCH_FILTER_TOOLS.has(tool)) {
     if (!isPlain(args.filters) || !given(args.filters.keyword)) return null;
-    const counts = visibilityCounts(store) as { records_with_private_fulltext: number };
-    return counts.records_with_private_fulltext ? PRIVATE_KEYWORD_NOTE : null;
+    return store.items.some((it) => it.restricted?.fulltext) ? PRIVATE_KEYWORD_NOTE : null;
+  }
+  if (tool === "search_research_items") {
+    if (!given(args.export) || !given(args.keyword)) return null;
+    return store.items.some((it) => it.restricted?.fulltext) ? PRIVATE_KEYWORD_NOTE : null;
   }
   const publicationPath = tool === "list_publication_facets" ||
     (tool === "search_publications" && (given(args.citation_format) || given(args.export)));

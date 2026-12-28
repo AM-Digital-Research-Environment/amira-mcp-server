@@ -172,7 +172,7 @@ export function registerChronicleTools(server: Server, tools: ToolMap): void {
         if (form && !formMatches(c, form)) return false;
         if (person && !chronicleCredits(c).some((p) => personMatches(p.name, person))) return false;
         if (subject && !c.subjects.some((s) => containsCI(s.label, subject))) return false;
-        if (matchesPlace && place && !c.places.some((p) => matchesPlace(p) || containsCI(p.label, place))) return false;
+        if (matchesPlace && !c.places.some(matchesPlace)) return false;
         if (language && !store.languageIndex.matches(c.languages, language)) return false;
         return true;
       });

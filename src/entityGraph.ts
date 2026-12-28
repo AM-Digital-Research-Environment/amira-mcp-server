@@ -217,9 +217,12 @@ export function resolveEntities(store: DataStore, query: string, type?: EntityTy
     const hit = variants.find(test);
     return hit ? [{ ...entity, matched_variant: hit.name }] : [];
   };
+  // Exact id or authority label first, then authority recorded variant, then literal label
+  // (so an unlinked credit spelling an authority's alt_name never shadows the authority).
   let exact: ResolvedEntity[] = all.filter(({ entity, label }) =>
-    entity.id === typed || (entity.omeka_id != null && String(entity.omeka_id) === raw) || isExact(label)).map(({ entity }) => entity);
+    entity.id === typed || (entity.omeka_id != null && (String(entity.omeka_id) === raw || isExact(label)))).map(({ entity }) => entity);
   if (!exact.length) exact = all.flatMap(viaVariant(isExact));
+  if (!exact.length) exact = all.filter(({ entity, label }) => entity.omeka_id == null && isExact(label)).map(({ entity }) => entity);
   if (exact.length) {
     // A retired private duplicate gives way to its public namesake (curator mode).
     if (curator && exact.length > 1) {

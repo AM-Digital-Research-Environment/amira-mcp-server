@@ -36,10 +36,15 @@ export const UNIVERSITY_LABELS: Record<University, string> = {
   external: "External collection",
 };
 
-/** Index `rec` under `key` unless a public record already holds it and `rec` is private. */
-function byNamePreferringPublic<T extends { visibility?: string }>(map: Map<string, T>, key: string, rec: T): void {
+/** Index `rec` under `key` preferring public over private; among equal visibility, keep the first when `keepFirst` is set. */
+function byNamePreferringPublic<T extends { visibility?: string }>(map: Map<string, T>, key: string, rec: T, keepFirst = false): void {
   const held = map.get(key);
-  if (held && held.visibility !== "private" && rec.visibility === "private") return;
+  if (held) {
+    const heldPrivate = held.visibility === "private";
+    const recPrivate = rec.visibility === "private";
+    if (!heldPrivate && recPrivate) return;
+    if (heldPrivate === recPrivate && keepFirst) return;
+  }
   map.set(key, rec);
 }
 
@@ -185,20 +190,25 @@ export class DataStore {
       byNamePreferringPublic(this.orgByName, fold(o.name), o);
       this.orgByOId.set(o.o_id, o);
     }
-    // Acronyms and variants ("UJKZ") resolve too, without shadowing a real name.
+    // Acronyms and variants ("UJKZ") resolve too, without shadowing a real name;
+    // a public record still beats a private duplicate sharing the same variant.
+    const primaryOrgNames = new Set(this.orgByName.keys());
     for (const o of this.organisations) {
-      for (const alt of o.alt_names ?? []) if (!this.orgByName.has(fold(alt))) this.orgByName.set(fold(alt), o);
+      for (const alt of o.alt_names ?? []) {
+        const key = fold(alt);
+        if (!primaryOrgNames.has(key)) byNamePreferringPublic(this.orgByName, key, o, true);
+      }
     }
     for (const s of this.subjects) {
       this.subjectByOId.set(s.o_id, s);
-      if (!this.subjectByName.has(fold(s.name))) this.subjectByName.set(fold(s.name), s);
+      byNamePreferringPublic(this.subjectByName, fold(s.name), s, true);
     }
     for (const l of this.locations) {
       this.locationByOId.set(l.o_id, l);
-      this.locationByName.set(fold(l.name), l);
+      byNamePreferringPublic(this.locationByName, fold(l.name), l);
     }
     for (const s of this.sections) {
-      this.sectionByName.set(fold(s.name), s);
+      byNamePreferringPublic(this.sectionByName, fold(s.name), s);
       this.sectionByOId.set(s.o_id, s);
     }
     for (const p of this.publications) {

@@ -12,7 +12,10 @@ import { connectInMemory } from "../helpers/mcp.mjs";
 
 const { dataDir } = hermeticEnv({ dataDir: true });
 const lib = await import("../../server/lib.js");
-await lib.writeSnapshot(dataDir, buildFixture(lib.SNAPSHOT_SCHEMA_VERSION));
+const fx = buildFixture(lib.SNAPSHOT_SCHEMA_VERSION);
+fx.data.locations.push({ o_id: 905, name: "Niger", latitude: 17.6, longitude: 8.08, parent: null, wikidata: null, place_type: "Country" });
+fx.manifest.counts.locations = fx.data.locations.length;
+await lib.writeSnapshot(dataDir, fx);
 const conn = await connectInMemory(lib, {}, { name: "chronicles-unit" });
 const { call } = conn;
 test.after(() => conn.close());
@@ -79,6 +82,8 @@ test("search_chronicles filters by person (credit or depiction), form, place, su
   assert.deepEqual((await call("search_chronicles", { form: "fabio:Essay" })).results.map((r) => r.omeka_id), [560]);
   assert.deepEqual((await call("search_chronicles", { place: "Nigeria" })).results.map((r) => r.omeka_id).sort(), [560, 561],
     "Nigeria reaches the Lagos essay through the place hierarchy");
+  assert.equal((await call("search_chronicles", { place: "Niger" })).total_matches, 0,
+    "exact authority place 'Niger' does not match Nigeria");
   assert.deepEqual((await call("search_chronicles", { place: "Kunsthaus" })).results.map((r) => r.omeka_id), [560], "literal venue");
   assert.deepEqual((await call("search_chronicles", { subject: "harbour" })).results.map((r) => r.omeka_id), [561]);
   assert.deepEqual((await call("search_chronicles", { year_to: 2024 })).results.map((r) => r.omeka_id), [560]);

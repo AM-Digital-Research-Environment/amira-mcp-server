@@ -184,10 +184,12 @@ function relatedByEntity(store: DataStore, type: "subject" | "location" | "perso
   const seedRecord = authority?.record;
   const isSeedRecord = (r: LinkedRef): boolean => (r.o_id != null ? r.o_id === seedRecord!.o_id : equalsCI(r.label, seedRecord!.name));
   const seedPerson = personSeeds[0];
+  const seedPersonRec = seedPerson?.omeka_id != null ? store.getPersonByOId(seedPerson.omeka_id) : undefined;
+  const seedPersonNames = seedPerson ? [seedPerson.label, ...(seedPersonRec?.alt_names ?? [])] : [];
   const matchesPerson = (name: string, oId: number | null = null): boolean =>
     !seedPerson ? personMatches(name, value)
       : oId != null && seedPerson.omeka_id != null ? oId === seedPerson.omeka_id
-        : samePerson(name, seedPerson.label);
+        : seedPersonNames.some((n) => samePerson(name, n));
   const matchesPlace = type !== "location" ? () => false
     : seedRecord ? (ref: LinkedRef) => store.placeChainRefs(ref).some(isSeedRecord)
       : placeMatcher(store, value, "any");

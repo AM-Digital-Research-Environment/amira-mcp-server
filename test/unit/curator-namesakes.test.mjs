@@ -76,3 +76,16 @@ test("only a private record has a public namesake", async () => {
   assert.equal(lib.publicNamesakeOf(store, store.getPersonByOId(150), "person").o_id, 100);
   assert.equal(lib.publicNamesakeOf(store, store.getOrganisationByOId(250), "organisation").o_id, 200);
 });
+
+test("a retired private organisation duplicate does not inherit its namesake's projects, affiliations or partner status", async () => {
+  const priv = await call("get_institution", { id: 250 });
+  assert.equal(priv.project_count, 0);
+  assert.equal(priv.affiliated_person_count, 0);
+  assert.equal(priv.contributed_item_count, 0);
+  assert.equal(priv.publication_count, undefined);
+  assert.deepEqual(priv.partner_categories, []);
+
+  const partners = await call("list_cluster_partners", { category: "amrc" });
+  const ubtRows = partners.categories[0].partners.filter((p) => p.name === "University of Bayreuth");
+  assert.deepEqual(ubtRows.map((p) => p.omeka_id), [200]);
+});
