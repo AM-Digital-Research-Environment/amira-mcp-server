@@ -30,6 +30,9 @@ force and what comes next.
 - **`search_chronicles` says who made the works found:** `people` gives each
   person's roles, number of works and `amira_url`. The rows give names only, so
   an answer on the writers in residence could link none of them.
+- **`get_institution` lists publications:** the newest 25 the organisation
+  published, funded, wrote or granted a degree for, with its role. The profiles
+  of 160 publishers and funders were empty.
 - **Quoted phrases match across a line break.** Full texts break lines inside
   phrases, so "oral history" missed "oral" at the end of one line and "history"
   at the start of the next. Every earlier match remains.

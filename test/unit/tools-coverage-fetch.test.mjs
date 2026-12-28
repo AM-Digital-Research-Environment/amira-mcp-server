@@ -34,7 +34,7 @@ test("fetch: publications, with full-text opt-in and offset windowing", async ()
     venue: "Society", venue_amira_url: url(520), doi: "https://doi.org/10.1000/fix510", publication_url: "https://doi.org/10.1000/fix510",
     repository_urls: ["https://epub.uni-bayreuth.de/id/eprint/510/"], has_fulltext: true };
   const head = ["Title: Decolonial Architecture Futures", `AMIRA record: ${url(510)}`, "Type: article", "Authors: Fendler, Ute",
-    "Venue: Society", "Year: 2024", "Vol. 61, pp. 1-10", "DOI: https://doi.org/10.1000/fix510", "Status: Peer reviewed",
+    "Venue: Society", "Year: 2024", "Vol. 61, pp. 1-10", "Publisher: Fixture Press", "DOI: https://doi.org/10.1000/fix510", "Status: Peer reviewed",
     "\nAbstract:\nOn architecture and decolonial thought."].join("\n");
   for (const id of ["pub:510", "publication:510", "pub:eref-510"]) {
     const doc = await call("fetch", { id });

@@ -63,6 +63,18 @@ test("get_institution: partner category from an isPartOf link; groups get item c
   });
 });
 
+test("get_institution: the publications it published, funded, wrote or granted a degree for, newest first", async () => {
+  const profile = await call("get_institution", { name: "Fixture Press" });
+  const row = (role, p) => ({ role, id: String(p.o_id), omeka_id: p.o_id, title: p.title, type: p.type, year: p.year, amira_url: url(p.o_id) });
+  const [article, paper] = d.publications;
+  assert.equal(profile.publication_count, 2);
+  // One publication, two roles: named once.
+  assert.deepEqual(profile.publications, [row("Publisher, Funder", article), row("Degree-granting institution", paper)]);
+  assert.equal(profile.publications_truncated, undefined);
+  // Without any, the profile says nothing about publications.
+  assert.ok(!("publications" in UJKZ) && !("publication_count" in (await call("get_institution", { id: 202 }))));
+});
+
 test("get_institution: not_found and missing_entity are text-only errors", async () => {
   for (const args of [{ name: "Nowhere University" }, { id: 999999 }, { id: "organisation:abc" }]) {
     const error = await errorOf("get_institution", args);
@@ -83,7 +95,7 @@ test("get_institution: not_found and missing_entity are text-only errors", async
 test("list_institutions: rows, acronym/variant keyword, pagination and limit clamp", async () => {
   const all = await call("list_institutions");
   assert.deepEqual(all, {
-    count: 3, total_matches: 3, offset: 0, has_more: false,
+    count: 4, total_matches: 4, offset: 0, has_more: false,
     results: [
       { name: "University of Bayreuth", id: "200", omeka_id: 200, name_variants: ["UBT"], project_count: 1,
         partner_categories: ["Africa Multiple Research Centres"], latitude: 49.94, longitude: 11.58, amira_url: url(200) },
@@ -91,6 +103,7 @@ test("list_institutions: rows, acronym/variant keyword, pagination and limit cla
         partner_categories: ["Africa Multiple Research Centres"], latitude: 12.37, longitude: -1.5, amira_url: url(202) },
       { name: "Center for Afro-Oriental Studies", id: "203", omeka_id: 203, name_variants: ["CEAO"], project_count: 0,
         partner_categories: ["Privileged partner"], amira_url: url(203) },
+      { name: "Fixture Press", id: "204", omeka_id: 204, project_count: 0, amira_url: url(204) },
     ],
   });
   for (const [keyword, expected] of [["ujkz", [202]], ["ceao", [203]], ["UBT", [200]], ["Ki-Zerbo", [202]],
@@ -102,9 +115,9 @@ test("list_institutions: rows, acronym/variant keyword, pagination and limit cla
   const first = await call("list_institutions", { limit: 1 });
   assert.deepEqual([first.count, first.has_more, first.next_offset], [1, true, 1]);
   const last = await call("list_institutions", { limit: 1, offset: 2 });
-  assert.deepEqual([omekaIds(last), last.has_more, last.next_offset], [[203], false, undefined]);
+  assert.deepEqual([omekaIds(last), last.has_more, last.next_offset], [[203], true, 3]);
   const clamped = await call("list_institutions", { limit: 500 });
-  assert.deepEqual([clamped.requested_limit, clamped.effective_limit, clamped.count], [500, 200, 3]);
+  assert.deepEqual([clamped.requested_limit, clamped.effective_limit, clamped.count], [500, 200, 4]);
   assert.equal((await call("list_institutions", { limit: 200 })).requested_limit, undefined, "an honoured limit is not echoed");
 });
 

@@ -71,7 +71,7 @@ Filters are AND-combined and all optional. Default `limit` 20 (max 100).
 | --- | --- | --- |
 | Search people | `search_persons` | `keyword` (either name order), `affiliation` |
 | Full person profile (project and section PI/member, contributor, author, podcast/video speaker, chronicler or person depicted) | `get_person` | `id` for exact identity, or a complete `name` (homonyms and fragments return candidates) — either order resolves to 'Surname, Forename'; adds `identifiers` (GND…) and `top_collaborators` |
-| List / detail institutions | `list_institutions` / `get_institution` | `keyword` / `name` or `id`; acronyms such as "UJKZ" resolve (get_institution also resolves groups) |
+| List / detail institutions | `list_institutions` / `get_institution` | `keyword` / `name` or `id`; acronyms such as "UJKZ" resolve (get_institution also resolves groups); the profile lists its projects, people, items and the newest 25 publications it published, funded, wrote or granted a degree for |
 | Africa Multiple partner institutions by category | `list_cluster_partners` | Optional `category` (`amrc`, `privileged`, `cooperation`, `global`) |
 | List research groups | `list_groups` | `keyword` |
 

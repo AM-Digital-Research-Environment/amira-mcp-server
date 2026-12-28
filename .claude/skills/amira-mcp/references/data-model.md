@@ -82,7 +82,7 @@ list when they occur as a full credit; a fragment returns candidates.
 
 Organisation authority records, typed: `kind` = institution (508) or group (84). `get_institution`
 (works for both) adds `part_of[]`, `partner_categories[]`, funded/hosted projects, affiliated
-persons, and contributed items (slim refs); coordinates, Wikidata link and `identifiers[]` when
+persons, contributed items and publications (slim refs with the organisation's `role`); coordinates, Wikidata link and `identifiers[]` when
 reconciled, and `name_variants[]` (acronyms such as "UJKZ", which also resolve).
 `list_cluster_partners` groups the Africa Multiple institutional partner network by Omeka category:
 `amrc`, `privileged`, `cooperation`, and `global`.

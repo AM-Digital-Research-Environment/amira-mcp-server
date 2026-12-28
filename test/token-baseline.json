@@ -9,8 +9,8 @@
   "surface": {
     "stdio": {
       "tool_count": 38,
-      "total_chars": 52283,
-      "total_tokens": 13094,
+      "total_chars": 52297,
+      "total_tokens": 13097,
       "tools": {
         "get_entity_graph": 947,
         "search_research_items": 792,
@@ -46,16 +46,16 @@
         "get_research_section": 161,
         "get_project": 159,
         "list_groups": 154,
+        "get_institution": 150,
         "list_journals": 149,
-        "get_institution": 147,
         "list_cluster_partners": 122,
         "list_research_sections": 118
       }
     },
     "http": {
       "tool_count": 40,
-      "total_chars": 55239,
-      "total_tokens": 13838,
+      "total_chars": 55253,
+      "total_tokens": 13841,
       "tools": {
         "get_entity_graph": 947,
         "search_research_items": 792,
@@ -93,8 +93,8 @@
         "get_research_section": 161,
         "get_project": 159,
         "list_groups": 154,
+        "get_institution": 150,
         "list_journals": 149,
-        "get_institution": 147,
         "list_cluster_partners": 122,
         "list_research_sections": 118
       }

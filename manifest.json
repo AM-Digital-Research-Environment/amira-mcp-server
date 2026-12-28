@@ -97,7 +97,7 @@
     },
     {
       "name": "get_institution",
-      "description": "Profile of an institution or group, by name, acronym or id: identifiers, members, funded projects and credited items."
+      "description": "Profile of an institution or group, by name, acronym or id: identifiers, members, funded projects, credited items and publications."
     },
     {
       "name": "list_cluster_partners",
