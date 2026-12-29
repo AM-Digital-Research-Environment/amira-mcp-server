@@ -107,7 +107,7 @@ export function registerPrompts(server: McpServer, servedTools: ReadonlySet<stri
         `Write a short literature review on "${topic}"${years ? ` (${years})` : ""} from the AMIRA collection.\n\n` +
           "1. get_collection_overview — note the snapshot date and coverage.\n" +
           `2. list_publication_facets (facet: type, then year) with keyword "${topic}"${years ? " and the year range" : ""} to size the field.\n` +
-          `3. search_publications with keyword "${topic}" (and subject if a heading fits); page with next_offset. Prefer records with has_fulltext.\n` +
+          `3. search_publications with keyword "${topic}" and sort relevance (and subject if a heading fits); page with next_offset. Prefer records with has_fulltext.\n` +
           "4. For the most relevant open-access works, get_text_passages with their typed ids and the topic to quote evidence.\n" +
           `5. search_research_items and find_related (entity_type subject) for research items and connected projects.\n` +
           "6. Group the works by theme and period, name the main authors and projects, and list open questions.\n\n" +
@@ -127,7 +127,7 @@ export function registerPrompts(server: McpServer, servedTools: ReadonlySet<stri
       text(
         `Prepare a dossier on the research project "${project}".\n\n` +
           `1. search_projects with keyword "${project}" (or get_project if you already have its id).\n` +
-          "2. get_project — description, team, sections, funders, item counts and sample items.\n" +
+          "2. get_project with include_publications — description, team, sections, funders, item counts, sample items and the team's publications.\n" +
           "3. list_years and list_locations with filters.project_id — when and where its material comes from.\n" +
           "4. search_research_items with project_id — representative items; note has_media and media types.\n" +
           "5. resolve_entity (type project) then get_entity_graph — the people, subjects and places it connects to.\n" +

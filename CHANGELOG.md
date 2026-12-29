@@ -5,6 +5,27 @@ What each release changed, newest first. Dates are tag dates. The
 carry the full notes and assets; [ROADMAP.md](ROADMAP.md) holds the decisions in
 force and what comes next.
 
+## Unreleased
+
+- **`search_publications` can put the best matches first.** Every search is
+  newest first, so with full texts to search a keyword led to recent works that
+  mention it once. `sort: "relevance"` ranks by where and how often the words
+  occur: title, abstract and subjects, venue, then the text for its length.
+  Whole words only ("oral" is not in "pastoral"), and words side by side count
+  extra. Without `sort` nothing changes.
+- **`get_publication` names its authors' projects.** AMIRA links no publication
+  to a project, so neither record led to the other. `include_projects` lists
+  the projects the authors and editors lead or belong to, and
+  `include_publications` on `get_project` the publications by its team. Both
+  say who makes the link, and whether the full text names the project
+  (`named_in_text`).
+- **A full text says where its parts begin.** `get_publication` and `fetch` give
+  `fulltext_section_offsets`: the introduction, the conclusion and what follows
+  the text (acknowledgements, notes, references), read from the headings in
+  English, French, German, Portuguese and Spanish. Pass one as
+  `fulltext_offset` to read a conclusion without the 60 pages before it. A part
+  without a recognisable heading is left out.
+
 ## 1.51.0 — 2026-12-28
 
 - **`find_related` takes the ids of subjects and places.** `subject:2456` and

@@ -95,8 +95,9 @@ Pick the right entry point for the corpus:
 - **People & organisations** → `search_persons`, `resolve_entity`, `list_institutions`,
   `list_cluster_partners`, `list_groups`.
 - **Bibliography & journals** → `search_publications` (`keyword` searches abstracts and extracted OA
-  PDF full text, flagging `matched_in: "fulltext"` + snippet; `include_abstract=true` adds
-  abstracts/subjects to summaries), `list_publication_facets`, `list_journals`.
+  PDF full text, flagging `matched_in: "fulltext"` + snippet; newest first unless `sort=relevance`,
+  which suits any question about a topic; `include_abstract=true` adds abstracts/subjects to
+  summaries), `list_publication_facets`, `list_journals`.
 - **Talks, audio & chronicles** → `search_podcasts`, `search_videos` (both search transcripts),
   `search_chronicles` (searches essay/poem texts).
 - **Vocabulary & timelines** → `list_subjects`, `list_locations`, `list_collections`,
@@ -120,7 +121,13 @@ homonyms return candidates.
 paging, advance by reported `*_returned_chars` (important on the HTTP `fetch` tool, where the window
 shares `max_chars` with the metadata header).
 
+`get_publication` gives `fulltext_section_offsets` (`introduction`, `conclusion`, `back_matter`): to say
+what a work argues or concludes, pass one as `fulltext_offset` instead of paging from the start.
+
 ### 4 — Connect & analyse
+- **Publications and projects** have no link of their own in AMIRA. `get_publication`
+  `include_projects=true` and `get_project` `include_publications=true` connect them through the
+  authors: say so, unless a row has `named_in_text`.
 - **Co-occurrence pivot:** `find_related` (by `subject`, `location`, `person`, `project`,
   `research_item` for ILAM content neighbours, or `record` for semantic-neighbour themes).
 - **Exact identity & graph:** `resolve_entity` (never silently merge homonyms) → `get_entity_graph`

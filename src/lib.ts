@@ -7,6 +7,7 @@ export * from "./types.js";
 export { LanguageIndex } from "./languages.js";
 export { samePerson, nameMatchesQuery, editDistance, nearMissNames } from "./names.js";
 export { fold, foldCached, foldedIndexOf } from "./text.js";
+export { fulltextSections } from "./fulltextSections.js";
 export { ensureStore, currentStore, chooseInitial, DataStore, withStore } from "./data.js";
 export { warmIndexes } from "./warm.js";
 export {
