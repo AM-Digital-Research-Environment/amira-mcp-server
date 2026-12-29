@@ -286,7 +286,8 @@ function render(d) {
     restoring = null;
   }
   active = d;
-  filters = Object.assign({}, d.filters || {});
+  // The order travels with the filters, so later pages and a restored view keep it.
+  filters = Object.assign({}, d.filters || {}, d.sort ? { sort: d.sort } : {});
   delete filters.citation_format;
   if (apply) applyRestore(apply);
   const rows = d.results || [];
@@ -309,6 +310,7 @@ function render(d) {
     d.total_matches +
     " matching publications · " +
     (rows.length ? "showing " + (d.offset + 1) + "–" + (d.offset + rows.length) : "no results") +
+    (d.sort === "relevance" ? " · best matches first" : "") +
     "</p>" +
     '<form id="publication-search"><div class="controls"><label>Keyword<input name="keyword" maxlength="1000" value="' +
     esc(filters.keyword || "") +

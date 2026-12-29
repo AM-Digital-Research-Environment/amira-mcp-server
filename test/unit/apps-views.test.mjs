@@ -536,6 +536,18 @@ test("bibliography: rows and citations match search_publications; selection expo
   assertHealthy(app);
 });
 
+test("bibliography: a search by relevance says so and keeps its order in later searches", async (t) => {
+  const app = await mount(t, "search_publications");
+  app.show(await payload("search_publications", { keyword: "fixture", sort: "relevance" }));
+  assertHealthy(app);
+  assert.match(text(app.root.querySelector(".sub")), / · best matches first$/);
+  const form = app.root.querySelector("#publication-search");
+  form.querySelector('input[name="keyword"]').value = "Migration";
+  app.submit(form);
+  await app.waitFor(() => app.calls.some((c) => c.name === "search_publications"), "keyword search");
+  assert.deepEqual(lastCall(app, "search_publications").args, { keyword: "Migration", sort: "relevance", offset: 0, limit: 20 });
+});
+
 test("bibliography: no matches renders a friendly empty message", async (t) => {
   const app = await mount(t, "search_publications");
   const d = await payload("search_publications", { keyword: "zzz-no-such-publication" });

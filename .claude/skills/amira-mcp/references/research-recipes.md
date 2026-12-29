@@ -21,11 +21,13 @@ For *"Survey what AMIRA holds / write a literature review on X [optional years]"
 1. `get_collection_overview` — record snapshot date and corpus scope.
 2. `list_publication_facets` (`facet: "type"`, then `facet: "year"`) with `keyword` (and year range)
    to size the field.
-3. `search_publications` with `keyword` (and `subject` if a heading matches; `include_abstract=true`
-   helps build reading lists without calling `get_publication` on every hit). Page via `next_offset`;
+3. `search_publications` with `keyword` and `sort: "relevance"` (and `subject` if a heading matches;
+   `include_abstract=true` helps build reading lists without calling `get_publication` on every hit).
+   Page via `next_offset`;
    prioritise works with `has_fulltext: true`.
 4. `get_text_passages` on the most relevant open-access `publication:ID` records to quote verbatim
-   evidence.
+   evidence; for what a work concludes, `get_publication` with `include_fulltext` at the `conclusion`
+   offset of its `fulltext_section_offsets`.
 5. `search_research_items` and `find_related` (`entity_type: "subject"`) for research items and
    connected projects.
 6. Group findings by theme and period, name key authors and projects, and note open questions and
@@ -36,8 +38,9 @@ For *"Survey what AMIRA holds / write a literature review on X [optional years]"
 For *"Prepare a dossier / profile of research project X"*:
 
 1. `search_projects` with `keyword` (or `get_project` directly if an Omeka id is given).
-2. `get_project` — description, PIs, members, research sections, funders, item breakdown, top
-   subjects and sample items.
+2. `get_project` with `include_publications: true` — description, PIs, members, research sections,
+   funders, item breakdown, top subjects, sample items, and the publications by its team (linked
+   through the people, not to the project itself).
 3. In parallel: `list_years` and `list_locations` with `filters: { project_id }`, plus
    `search_research_items` with `project_id` (note `has_media` and media types).
 4. `resolve_entity` (`type: "project"`) → `get_entity_graph` for connected people, subjects and

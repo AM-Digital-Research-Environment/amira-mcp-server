@@ -106,7 +106,9 @@ for (const [label, opts] of VARIANTS) {
 // filter, find_related's research_item pivot) took it to 10,219 in 1.32.0.
 // get_similar_items (#12, research and discovery) took research to 10,537.
 // get_semantic_map (#12 phase 2, discovery) took discovery to 6,695.
-for (const [profile, budget] of [["research", 10_700], ["discovery", 6_800], ["visualization", 9_500]]) {
+// search_publications' `sort` and the links between publications and projects
+// (include_projects, include_publications) took research to 10,778.
+for (const [profile, budget] of [["research", 10_800], ["discovery", 6_800], ["visualization", 9_500]]) {
   test(`${profile} profile stays within its deliberate discovery budget`, async () => {
     const surface = await surfaceOf({ openai: true, profile });
     assert.ok(surface.total_tokens <= budget, `${profile}: ${surface.total_tokens} > ${budget}`);

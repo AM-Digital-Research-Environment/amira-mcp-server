@@ -3,6 +3,7 @@ import { recordArg } from "./records.js";
 import type { ToolMap } from "./policy.js";
 import { z } from "zod";
 import { includeSimilarSchema, similarBlock } from "./similar.js";
+import { includePublicationsSchema, teamPublicationsBlock } from "./projectLinks.js";
 import { UNIVERSITY_LABELS } from "../data.js";
 import { callStore } from "./callStore.js";
 import { accessContact } from "../accessContact.js";
@@ -119,9 +120,10 @@ export function registerProjectTools(server: Server, tools: ToolMap): void {
       inputSchema: schemaOnce("get_project:in", () => z.strictObject({
         id: idParam(256).describe("Project Omeka id (e.g. 37700) or typed id project:37700"),
         include_similar: includeSimilarSchema,
+        include_publications: includePublicationsSchema,
       })),
     },
-    async ({ id, include_similar }) => {
+    async ({ id, include_similar, include_publications }) => {
       const store = callStore();
       if (!allowStructured()) return exposureRestrictedResult("structured", "get_project");
       const found = recordArg(store, id, "project",
@@ -165,6 +167,7 @@ export function registerProjectTools(server: Server, tools: ToolMap): void {
         items_by_resource_type: Object.fromEntries(Object.entries(byType).sort((a, b) => b[1] - a[1])),
         top_subjects: topSubjects,
         sample_items: items.slice(0, 10).map(itemRef),
+        ...(include_publications ? { team_publications: teamPublicationsBlock(store, p) } : {}),
         ...(include_similar ? { similar: similarBlock(store, "project", p.o_id) } : {}),
         amira_url: itemUrl(p.o_id),
       });

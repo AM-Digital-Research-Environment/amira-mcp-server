@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { CHARACTER_LIMIT } from "./responses.js";
 import { allowFullText } from "../exposure.js";
+import { fulltextSections } from "../fulltextSections.js";
 import { guidanceEnabled } from "../guidance.js";
+import type { PublicationRec } from "../types.js";
 // --- large-text windowing (transcripts, publication full text) ---------------
 //
 // One implementation behind get_podcast/get_video (`transcript`),
@@ -95,6 +97,18 @@ export function textWindowFields(field: WindowField, text: string | null, opts: 
     ...(truncated ? { [`${field}_next_offset`]: offset + slice.length } : {}),
     ...pastEndHint(field, has, offset, total),
   };
+}
+
+/**
+ * `fulltext_section_offsets`: where a publication's introduction, conclusion and
+ * back matter begin, to pass as fulltext_offset. An edited volume (editors, no
+ * author) has a conclusion per chapter and none of its own. Absent when no part
+ * is recognised, and under restricted exposure.
+ */
+export function fulltextSectionFields(p: PublicationRec): Record<string, unknown> {
+  if (!allowFullText() || !p.fulltext) return {};
+  const offsets = fulltextSections(p.fulltext, { collection: !p.authors.length && p.editors.length > 0 });
+  return Object.keys(offsets).length ? { fulltext_section_offsets: offsets } : {};
 }
 
 /** `<field>_hint` when the offset lies at or past the end of a non-empty text. */

@@ -179,8 +179,10 @@ export async function buildProbes(client) {
   else miss("get_person");
 
   const project = await first("search_projects", { limit: 1 });
-  if (project?.id) add("get_project", "get_project", { id: project.id });
-  else miss("get_project");
+  if (project?.id) {
+    add("get_project", "get_project", { id: project.id });
+    add("get_project@publications", "get_project", { id: project.id, include_publications: true });
+  } else miss("get_project");
 
   // list_research_sections and get_institution key on `name`, not on an id.
   const section = await first("list_research_sections", {});
@@ -201,6 +203,7 @@ export async function buildProbes(client) {
     add("get_publication@fulltext+similar", "get_publication", { id: pub.id, include_fulltext: true, include_similar: true });
   } else miss("get_publication@fulltext");
   if (pub?.id) {
+    add("get_publication@projects", "get_publication", { id: pub.id, include_projects: true });
     for (const citation_format of ["ris", "csl-json"]) {
       add(`get_publication@${citation_format}`, "get_publication", { id: pub.id, citation_format });
     }

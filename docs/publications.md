@@ -55,6 +55,18 @@ Filters are AND-combined and text comparisons ignore case and accents. An
 inverted year range returns `invalid_range`. Publication search is newest first;
 it defaults to 25 records and caps at 100 per call.
 
+Pass `sort: "relevance"` to put the best keyword matches first. A word counts
+most in the title, then in the abstract and the subject headings, then in the
+venue; in the full text its frequency counts, so a long book does not win by its
+length. Only whole words count here, and two words of the keyword side by side
+count more than the same words apart. The matches are the same in either order.
+The answer repeats the order used in `sort`: `newest` when there is no keyword to
+rank by. A file (`export`) is always newest first.
+
+```json
+{"keyword":"climate change","sort":"relevance","limit":10}
+```
+
 ```json
 {"language":"French","subject":"Islam","year_from":2019,"limit":10}
 ```
@@ -166,6 +178,40 @@ The next offset is `fulltext_offset + fulltext_returned_chars`. Continue only
 while `fulltext_truncated` is true. A missing full text means this snapshot has
 no extracted text; it does **not** establish that the publication is closed
 access. Never infer cluster output from this curated bibliography alone.
+
+A record with a full text says where its parts begin, as offsets in that text:
+
+```json
+{"fulltext_section_offsets":{"introduction":1988,"conclusion":78730,"back_matter":82745}}
+```
+
+Pass one as `fulltext_offset`; the conclusion ends where `back_matter` begins
+(acknowledgements, notes, references). They are read from the headings of the
+extracted text in English, French, German, Portuguese and Spanish. On
+29 December 2026, 219 of the 296 full texts had an introduction, 212 a
+conclusion and 248 a back matter. A part that is not given was not recognised,
+which does not mean that the text has none; without a conclusion, read the end of
+the text before `back_matter`. For an edited volume or a collection of papers
+only the introduction is given, since each paper has a conclusion of its own.
+
+## Publications and projects
+
+AMIRA records no link between a publication and a project. What connects them is
+the people: `include_projects` adds to a publication the projects its authors
+and editors lead or belong to, and `include_publications` adds to a project the
+publications by its team.
+
+```json
+{"id":"42363","include_projects":true}
+```
+
+Each row says who makes the link (`led_by`, `members`), and `named_in_text: true`
+when the full text contains the project's name. The rows are ordered by how much
+supports the link: the name in the text first, then a leader rather than a
+member, and a similar catalogue description (`similar_description`); a project
+that began after the publication comes last. An author's project is not
+necessarily the one a publication came out of: say that the link is through the
+person, unless the text names the project.
 
 The experimental metadata-exposure modes apply to filters, facets, authority
 links and all citation formats, including notes inside exports. Facets and

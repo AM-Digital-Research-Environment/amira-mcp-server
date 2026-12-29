@@ -37,6 +37,7 @@ import {
   textParam,
   textResult,
   textWindowAppend,
+  fulltextSectionFields,
   fulltextWindowParams,
   transcriptWindowParams,
   yearLabel,
@@ -246,6 +247,7 @@ const FETCH_RENDERERS: { [K in FetchKind]: (rec: RecordTypes[K], ctx: FetchCtx) 
         publication_url: p.doi ?? p.urls[0] ?? null,
         repository_urls: p.urls,
         ...fw,
+        ...fulltextSectionFields(p),
         truncated: truncated || undefined,
       }),
     };

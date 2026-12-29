@@ -7,6 +7,7 @@ import type { ToolMap } from "./policy.js";
 // opt-in + windowable in get_publication — the same discipline as transcripts.
 import { z } from "zod";
 import { includeSimilarSchema, similarBlock } from "./similar.js";
+import { authorProjectsBlock, includeProjectsSchema } from "./projectLinks.js";
 import { callStore } from "./callStore.js";
 import type { LinkedRef, PublicationRec } from "../types.js";
 import { allowDescriptive, allowFullText, allowStructured } from "../exposure.js";
@@ -19,6 +20,7 @@ import {
   errorResult,
   exposureRestrictedResult,
   filtersEcho,
+  fulltextSectionFields,
   fulltextWindowParams,
   idParam,
   limitParam,
@@ -38,7 +40,7 @@ import {
 import { itemUrl, itemUrlOrNull } from "../urls.js";
 import { publicationCitation } from "../publicationCitation.js";
 import { publicationExportPage } from "./publicationExport.js";
-import { languagesOf, newestFirst, publicationDidYouMean, publicationFilters, publicationFilterError, selectPublications } from "../publicationQuery.js";
+import { byRelevance, languagesOf, newestFirst, publicationDidYouMean, publicationFilters, publicationFilterError, selectPublications } from "../publicationQuery.js";
 import { keywordPredicate } from "../matching.js";
 import { guidanceEnabled } from "../guidance.js";
 import { queryErrorResult, type ReplyFor } from "./responses.js";
@@ -90,6 +92,7 @@ export function registerPublicationTools(server: Server, tools: ToolMap): void {
         ...publicationFilters,
         citation_format: z.enum(["bibtex", "ris", "csl-json"]).optional().describe("Omit for summaries; pages carry bibtex, ris or csl_json"),
         include_abstract: z.boolean().optional().describe("Add abstract (first 1,200 chars) and subjects to each summary"),
+        sort: z.enum(["newest", "relevance"]).optional().describe("Default newest; relevance: best keyword matches first"),
         export: z.enum(EXPORT_FORMATS.publications).optional().describe("Return a file link instead of rows"),
         limit: LIMITS.search_publications.schema,
         offset: offsetParam,
@@ -99,7 +102,7 @@ export function registerPublicationTools(server: Server, tools: ToolMap): void {
       const store = callStore();
       const { limit, echo } = (args.citation_format ? LIMITS.citation_rows : LIMITS.search_publications).resolve(args.limit);
       const offset = capOffset(args.offset);
-      const { citation_format, include_abstract, export: format, limit: _l, offset: _o, ...filters } = args;
+      const { citation_format, include_abstract, sort, export: format, limit: _l, offset: _o, ...filters } = args;
       const summary = (p: PublicationRec) =>
         include_abstract ? { ...publicationSummary(p), ...publicationAbstractFields(p) } : publicationSummary(p);
       const invalid = publicationFilterError(filters);
@@ -107,9 +110,15 @@ export function registerPublicationTools(server: Server, tools: ToolMap): void {
       const { records: filtered, fulltextOnly, restrictedOnly } = selectPublications(store, filters);
       if (format) return emptyExportHint(exportLink("publications", format, filters, filtered.length), filtered.length);
 
-      filtered.sort(newestFirst);
+      const relevance = sort === "relevance" ? byRelevance(store, filters.keyword) : null;
+      filtered.sort(relevance ?? newestFirst);
       const didYouMean = !filtered.length && guidanceEnabled() ? publicationDidYouMean(store, filters) : [];
-      const extra = { ...echo, ...filtersEcho(filters), ...(didYouMean.length ? { did_you_mean: didYouMean } : {}) };
+      const extra = {
+        ...echo, ...filtersEcho(filters),
+        // The order used: without a keyword there is nothing to be relevant to.
+        ...(sort ? { sort: relevance ? "relevance" : "newest" } : {}),
+        ...(didYouMean.length ? { did_you_mean: didYouMean } : {}),
+      };
       const hint = emptySearchHint(filtered.length, filters);
       if (citation_format) return publicationExportPage(filtered, offset, limit, citation_format, extra, hint);
 
@@ -144,9 +153,10 @@ export function registerPublicationTools(server: Server, tools: ToolMap): void {
         include_fulltext: z.boolean().optional().describe("Default false — set true to include the extracted full text"),
         ...fulltextWindowParams,
         include_similar: includeSimilarSchema,
+        include_projects: includeProjectsSchema,
       })),
     },
-    async ({ id, citation_format, include_fulltext, fulltext_offset, fulltext_max_chars, include_similar }) => {
+    async ({ id, citation_format, include_fulltext, fulltext_offset, fulltext_max_chars, include_similar, include_projects }) => {
       const store = callStore();
       const found = recordArg(store, id, "publication",
         () => errorResult("not_found", `No publication with id '${id}'.`, { suggested_tool: "search_publications" }));
@@ -235,8 +245,10 @@ export function registerPublicationTools(server: Server, tools: ToolMap): void {
         thumbnail: p.thumbnail,
         created: p.created ?? null,
         ...window,
+        ...fulltextSectionFields(p),
         ...restrictedTextFlag(p),
         [citation.field]: citation.export,
+        ...(include_projects ? { author_projects: authorProjectsBlock(store, p) } : {}),
         ...(include_similar ? { similar: similarBlock(store, "publication", p.o_id) } : {}),
         amira_url: itemUrl(p.o_id),
       });

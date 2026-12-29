@@ -53,7 +53,7 @@ Filters are AND-combined and all optional. Default `limit` 20 (max 100).
 | Task | Tool | Key params |
 | --- | --- | --- |
 | Find projects | `search_projects` | `keyword`, `university`, `research_section`, `principal_investigator`, `member` (either name order), `institution` (funder) |
-| Full project detail | `get_project` | Omeka `id` (e.g. `37700`) or `project:37700` — item breakdown, items with media, top subjects, ten sample items |
+| Full project detail | `get_project` | Omeka `id` (e.g. `37700`) or `project:37700` — item breakdown, items with media, top subjects, ten sample items; `include_publications=true` adds `team_publications`, the works its leaders and members wrote or edited |
 
 `item_count` distinguishes projects with research items from registry-only entries.
 
@@ -105,8 +105,9 @@ read the numbers from the payload and cite as usual.
 
 | Task | Tool | Key params |
 | --- | --- | --- |
-| Search publications — incl. INSIDE full text | `search_publications` | `keyword` (title, abstract, venue, subjects, and the extracted full text of open-access PDFs — full-text hits flagged `matched_in: "fulltext"` + a `fulltext_snippet`), `author`, `type`, `venue`, `subject`, `language`, `has_fulltext`, `year_from`/`year_to`, `added_since`; `include_abstract=true` adds the abstract (first 1,200 chars) and subjects to each row |
-| Full publication + citation export (full text opt-in) | `get_publication` | Omeka `id` or repository alias; `citation_format=bibtex` (default), `ris`, or `csl-json`; linked authors/editors/publisher/venue, conference details, page extent, access statements and thesis advisers. `include_fulltext=true` + `fulltext_offset`/`fulltext_max_chars` for extracted text (cap 25k chars/call) |
+| Search publications — incl. INSIDE full text | `search_publications` | `keyword` (title, abstract, venue, subjects, and the extracted full text of open-access PDFs — full-text hits flagged `matched_in: "fulltext"` + a `fulltext_snippet`), `author`, `type`, `venue`, `subject`, `language`, `has_fulltext`, `year_from`/`year_to`, `added_since`; `include_abstract=true` adds the abstract (first 1,200 chars) and subjects to each row; `sort=relevance` puts the best keyword matches first (default newest) |
+| Full publication + citation export (full text opt-in) | `get_publication` | Omeka `id` or repository alias; `citation_format=bibtex` (default), `ris`, or `csl-json`; linked authors/editors/publisher/venue, conference details, page extent, access statements and thesis advisers. `include_fulltext=true` + `fulltext_offset`/`fulltext_max_chars` for extracted text (cap 25k chars/call); `fulltext_section_offsets` gives the offsets of the introduction, the conclusion and the back matter |
+| Which projects stand behind a publication? | `get_publication` | `include_projects=true` adds `author_projects`: the projects its authors and editors lead (`led_by`) or belong to (`members`), best supported first, `named_in_text` when the full text names the project. AMIRA has no direct link, so say that it is through the person |
 | Export a filtered bibliography | `search_publications` | Simplest: `export=bibtex` (or `ris`, `csl-json`, `csv`, `jsonl`) returns one `resource_link` to the whole file. Inline alternative: `citation_format=…` replaces summaries with entries, max 25 records and 44,000 UTF-8 bytes per page; follow `next_offset` even when `count` is below the requested limit (`response_limited` marks byte-limited pages) |
 | Count publication types, years, languages, subjects, authors/editors or venues | `list_publication_facets` | `facet` plus the same filters as `search_publications`; counts cover the complete filtered corpus, not just a search page. One publication counts once per value; `missing_values` reports missing metadata |
 | Journals the cluster publishes in | `list_journals` | `keyword`; ranked by publication count, with ISSN + country; feed `journal:ID` (that one journal) or the title into the `venue` filter |

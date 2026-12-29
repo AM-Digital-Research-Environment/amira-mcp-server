@@ -52,12 +52,89 @@ export function languagesOf(p: PublicationRec): string[] {
   return p.languages?.length ? p.languages : p.language ? [p.language] : [];
 }
 
+interface FoldedMeta { title: string[]; about: string[]; venue: string[]; all: string[] }
+
 /** Folded metadata fields per publication at the current exposure level, built once
- * per snapshot: title, then abstracts (descriptive), then venue and subjects. */
-function foldedMeta(store: DataStore): Map<number, string[]> {
-  return store.cached(`publication-meta:${exposureLevel()}`, () => new Map(store.publications.map((p) => [p.o_id,
-    [p.title, ...(allowDescriptive() ? abstractsOf(p) : []), ...(allowStructured() ? [p.venue, ...refLabels(p.subjects)] : [])]
-      .filter((s): s is string => !!s).map(fold)])));
+ * per snapshot: the title, then what it is about (abstracts are descriptive,
+ * subjects structured), then the venue; `all` holds the three together. */
+function foldedMeta(store: DataStore): Map<number, FoldedMeta> {
+  const folded = (fields: (string | null | undefined)[]) => fields.filter((s): s is string => !!s).map(fold);
+  return store.cached(`publication-meta:${exposureLevel()}`, () => new Map(store.publications.map((p) => {
+    const title = folded([p.title]), venue = folded(allowStructured() ? [p.venue] : []);
+    const about = folded([...(allowDescriptive() ? abstractsOf(p) : []), ...(allowStructured() ? refLabels(p.subjects) : [])]);
+    return [p.o_id, { title, about, venue, all: [...title, ...about, ...venue] }];
+  })));
+}
+
+const LETTER = /[\p{L}\p{N}]/u;
+/** Occurrences counted per text and needles per keyword: enough for any real query,
+ * and a bound on what a keyword of fragments ("th he er …") can cost. */
+const MAX_FITS = 500, MAX_NEEDLES = 20;
+
+/** How well the occurrences of a folded word or phrase fit: 1 as a word or its
+ * plural, 0.5 at the start of a longer word ("islam" in "islamic"), 0.25 inside
+ * one ("oral" in "pastoral"). */
+function fits(text: string, needle: string): { best: number; sum: number } {
+  let best = 0, sum = 0;
+  for (let i = text.indexOf(needle), n = 0; i >= 0 && n < MAX_FITS; i = text.indexOf(needle, i + needle.length), n++) {
+    const end = i + needle.length;
+    const after = text[text[end] === "s" ? end + 1 : end] ?? "";
+    const fit = i > 0 && LETTER.test(text[i - 1]!) ? 0.25 : LETTER.test(after) ? 0.5 : 1;
+    best = Math.max(best, fit);
+    sum += fit;
+  }
+  return { best, sum };
+}
+
+/** What a keyword is weighed by: its words and quoted phrases, and at double weight
+ * each two neighbouring words as typed, since "oral history" side by side says
+ * more than "pastoral" and "history" chapters apart. */
+function needlesOf(keyword: string): { needle: string; weight: number }[] {
+  const { phrases, terms } = parseKeyword(keyword);
+  const typed = fold(keyword).replace(/["\s]+/g, " ");
+  const pairs = terms.slice(1).flatMap((term, i) => {
+    const from = typed.indexOf(terms[i]!), to = typed.indexOf(term, from + terms[i]!.length);
+    return from >= 0 && to > from && to - from <= 40 ? [typed.slice(from, to + term.length)] : [];
+  });
+  return [...[...phrases, ...terms].map((needle) => ({ needle, weight: 1 })), ...pairs.map((needle) => ({ needle, weight: 2 }))]
+    .slice(0, MAX_NEEDLES);
+}
+
+/** A text shorter than this counts as this long: two mentions on three pages are not a subject. */
+const DENSITY_FLOOR = 50_000;
+
+/**
+ * The order of `sort: "relevance"`: how prominent the keyword is in each
+ * publication, newest first among equals. Every word counts by where it stands
+ * (the title, then abstracts and subjects, then the venue) and by how densely the
+ * full text uses it. Newest first, a search answers with the latest texts that
+ * mention its words once: of the first ten for "climate change", one was about it.
+ * Null without a usable keyword, when there is nothing to be relevant to. A change
+ * here should come with `npm run evaluate-retrieval`.
+ */
+export function byRelevance(store: DataStore, keyword: string | undefined): ((a: PublicationRec, b: PublicationRec) => number) | null {
+  const needles = keyword ? needlesOf(keyword) : [];
+  if (!needles.length) return null;
+  const meta = foldedMeta(store);
+  const best = (fields: string[], needle: string) => Math.max(0, ...fields.map((f) => fits(f, needle).best));
+  const scoreOf = (p: PublicationRec): number => {
+    const { title, about, venue } = meta.get(p.o_id) ?? { title: [fold(p.title)], about: [], venue: [] };
+    const raw = allowFullText() ? p.fulltext ?? (config.access === "curator" ? p.restricted?.fulltext : null) : null;
+    const text = raw ? foldCached(raw) : "";
+    return needles.reduce((score, { needle, weight }) => {
+      const density = (10_000 * fits(text, needle).sum) / Math.max(DENSITY_FLOOR, text.length);
+      const prominence = 3 * best(title, needle) + 1.5 * best(about, needle) + 0.5 * best(venue, needle) + (1.5 * density) / (density + 1);
+      // The square root: all words fairly prominent beat one word very prominent.
+      return score + weight * Math.sqrt(prominence);
+    }, 0);
+  };
+  const scores = new Map<number, number>();
+  const score = (p: PublicationRec): number => {
+    const known = scores.get(p.o_id) ?? scoreOf(p);
+    scores.set(p.o_id, known);
+    return known;
+  };
+  return (a, b) => score(b) - score(a) || newestFirst(a, b);
 }
 
 /** What appeared in a venue: in that one journal or book for its typed id ("journal:520"),
@@ -88,7 +165,7 @@ export function selectPublications(store: DataStore, args: PublicationFilters) {
     if (args.added_since && !sinceMatches(p.created, args.added_since)) return false;
     if (args.author && ![...p.authors, ...p.editors].some((r) => personMatches(r.label, args.author!))) return false;
     if (keyword && meta) {
-      const fields = meta.get(p.o_id) ?? [fold(p.title)];
+      const fields = meta.get(p.o_id)?.all ?? [fold(p.title)];
       if (!keywordMatchesFolded(keyword, fields)) {
         if (allowFullText() && p.fulltext && keywordMatchesFolded(keyword, [...fields, foldCached(p.fulltext)])) fulltextOnly.add(p.o_id);
         else if (curator && allowFullText() && p.restricted?.fulltext &&
