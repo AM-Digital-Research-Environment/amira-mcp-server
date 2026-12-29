@@ -171,7 +171,7 @@ export function listBundle(filename) {
 
 // Extract a packed archive into a new directory, refusing any entry name that
 // pack would refuse. CI unpacks the release bundle this way on Windows and
-// macOS and runs the stdio smoke against the extracted server, so it tests the
+// Linux and runs the stdio smoke against the extracted server, so it tests the
 // bytes users install (no platform `unzip` needed).
 export function unpackBundle(filename, destination) {
   const target = path.resolve(destination);

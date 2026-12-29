@@ -527,7 +527,7 @@ credentials):
   tool's response at its maximum limit, and validates the MCPB manifest.
   zizmor lints the workflows, composite actions and Dependabot configuration. The complete
   dependency audit fails on high or critical advisories. The packed `.mcpb` is
-  then unpacked on Windows and macOS and smoke-tested there, so CI runs the bytes
+  then unpacked on Windows and Linux and smoke-tested there, so CI runs the bytes
   users install. A separate container job builds an offline fixture image,
   checks health and fails on any fixable high or critical vulnerability Trivy
   finds in it. Windows CI also packs a fixture extension and checks its file

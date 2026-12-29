@@ -163,7 +163,7 @@ jobs:
       - run: npm run validate:manifest
       - run: npm run audit
       # The bundle users install, packed from the snapshot this job crawled,
-      # for the installed-bundle job to run on the desktop platforms.
+      # for the installed-bundle job to unpack and smoke-test.
       - name: Pack the bundle
         run: node scripts/mcpb.mjs pack . amira-mcp-server.mcpb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -173,11 +173,13 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
-  # Unpack the packed .mcpb on Windows and macOS and run the stdio smoke against
+  # Unpack the packed .mcpb on Windows and Linux and run the stdio smoke against
   # the extracted server/index.js and data/: the bytes users install, not the
   # working tree. Catches an .mcpbignore rule that drops a file the server
   # needs, which the archive file list alone cannot. (The IWAC server's
-  # desktop-native job, adapted: this bundle has no native bindings.)
+  # desktop-native job, adapted: this bundle has no native bindings or
+  # macOS-specific code paths, so Linux covers POSIX without hitting GitHub's
+  # hosted macOS arm64 runner capacity timeouts.)
   installed-bundle:
     name: Installed bundle (${{ matrix.os }})
     needs: smoke
@@ -186,7 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
