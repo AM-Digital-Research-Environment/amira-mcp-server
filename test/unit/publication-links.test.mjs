@@ -2,7 +2,7 @@
 // and the opt-in links between publications and projects through people
 // (src/projectLinks.ts): get_publication include_projects, get_project
 // include_publications. The shared fixture is extended here, in this process only.
-import test, { after, before } from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -48,8 +48,7 @@ for (const [name, value] of Object.entries({ manifest: fixture.manifest, ...d })
   await writeFile(path.join(dataDir, `${name}.json`), JSON.stringify(value));
 }
 
-let conn;
-before(async () => { conn = await connectInMemory(lib); });
+const conn = await connectInMemory(lib, {}, { name: "publication-links" });
 after(() => conn.close());
 const ids = (body) => body.results.map((r) => r.omeka_id);
 /** Run `fn` at a metadata exposure level. */
